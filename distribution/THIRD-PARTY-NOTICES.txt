@@ -1,0 +1,63 @@
+LocalLens for Windows x64
+Bundled components and sources
+
+The archive includes selected runtime files, translation data and component
+notices. The notices and license texts apply to their respective components.
+
+1. Microsoft .NET runtime and Windows Desktop 9.0.17
+
+Copyright Microsoft Corporation and contributors.
+MIT license. See notices/dotnet.txt and notices/dotnet-desktop.txt.
+The accompanying third-party notices are in notices/dotnet-third-party.txt,
+notices/dotnet-runtime-third-party.txt and notices/dotnet-reflection-third-party.txt.
+https://github.com/dotnet/runtime
+https://github.com/dotnet/winforms
+https://github.com/dotnet/wpf
+
+Microsoft.Windows.SDK.NET.Ref 10.0.19041.57 runtime files
+Copyright Microsoft Corporation. The package references the Windows SDK terms.
+https://www.nuget.org/packages/Microsoft.Windows.SDK.NET.Ref/10.0.19041.57
+https://aka.ms/WinSDKLicenseURL
+
+2. Node.js
+
+Copyright Node.js contributors.
+The complete bundled license and third-party notices are in
+app/engine/notices/node.txt.
+https://nodejs.org/
+
+3. Bergamot Translator and Firefox Translations models
+
+Mozilla Public License 2.0. See app/engine/notices/bergamot.txt.
+Bergamot source and the npm package used for the bundled browser worker
+https://github.com/browsermt/bergamot-translator
+https://www.npmjs.com/package/@browsermt/bergamot-translator/v/0.4.9
+
+The JavaScript worker distributed with this release includes modifications to
+local file URL handling for Node.js, including paths with special characters.
+Its source is in app/engine/worker/translator-worker.js. The WASM loader and
+local command-line adapter are in app/engine/worker/bergamot-translator-worker.js
+and app/engine/local.cjs.
+
+Firefox Translations model files and training pipeline
+https://github.com/mozilla/translations/blob/main/README.md
+The archive includes an English to Russian model, vocabulary and shortlist.
+The corresponding public files are listed in app/engine/models.json under
+en-ru. To retrieve a compressed source file, join baseUrl, a slash and the
+corresponding files.*.path entry from that manifest.
+
+4. OCR
+
+Tesseract .NET wrapper 5.2.0, Copyright 2012-2020 Charles Weld.
+Tesseract OCR and English recognition data.
+Apache License 2.0. See app/engine/notices/tesseract.txt.
+https://github.com/charlesw/tesseract/
+https://github.com/tesseract-ocr/tesseract
+https://github.com/tesseract-ocr/tessdata
+
+Leptonica, Copyright 2001-2020 Leptonica. All rights reserved.
+See app/engine/notices/leptonica.txt.
+https://github.com/DanBloomberg/leptonica
+
+Windows components, Segoe UI and the optional Microsoft Visual C++ runtime
+are supplied separately by Windows or by Microsoft.

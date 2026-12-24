@@ -1,0 +1,712 @@
+Health	Здоровье
+Mana	Мана
+Stamina	Выносливость
+Health bar	Полоса здоровья
+Mana bar	Полоса маны
+Stamina bar	Полоса выносливости
+Experience	Опыт
+Experience bar	Полоса опыта
+Level	Уровень
+Level up	Повышение уровня
+Gold	Золото
+Currency	Валюта
+Score	Счёт
+Timer	Таймер
+Minimap	Мини-карта
+Map	Карта
+Compass	Компас
+Crosshair	Прицел
+Reticle	Сетка прицела
+Ammo	Боеприпасы
+Ammo count	Количество боеприпасов
+Magazine	Магазин
+Clip	Обойма
+Weapon	Оружие
+Armor	Броня
+Shield	Щит
+Shield bar	Полоса щита
+Status effect	Статусный эффект
+Buff	Бафф
+Debuff	Дебафф
+Poison	Яд
+Bleed	Кровотечение
+Burn	Горение
+Freeze	Заморозка
+Stun	Оглушение
+Silence	Немота
+Slow	Замедление
+Haste	Ускорение
+Regeneration	Регенерация
+Cooldown	Перезарядка
+Ability	Способность
+Skill	Навык
+Spell	Заклинание
+Ultimate	Ультимативная способность
+Ready	Готово
+Casting	Чтение заклинания
+Channeling	Наведение заклинания
+Interrupt	Прерывание
+Critical hit	Критический удар
+Crit chance	Шанс критического удара
+Crit damage	Урон от критического удара
+Damage	Урон
+Damage per second	Урон в секунду
+DPS	Урон в секунду (DPS)
+Healing	Лечение
+Heal	Лечить
+Invulnerable	Неуязвимый
+Stealth	Скрытность
+Detection	Обнаружение
+Alert	Тревога
+Aggro	Агро
+Threat	Угроза
+Taunt	Провокация
+Target	Цель
+Target locked	Цель захвачена
+Lock on	Захват цели
+Health potion	Зелье здоровья
+Mana potion	Зелье маны
+Potion	Зелье
+Consumable	Расходуемый предмет
+Objective	Цель задания
+Waypoint	Точка пути
+Notification	Уведомление
+Chat	Чат
+Party	Группа
+Raid	Рейд
+Guild	Гильдия
+Team	Команда
+Allies	Союзники
+Enemies	Враги
+Neutral	Нейтральный
+Hostile	Враждебный
+Friendly	Дружелюбный
+Reputation	Репутация
+Fame	Слава
+Honor	Честь
+Renown	Известность
+Alignment	Мировоззрение
+Morality	Мораль
+Karma	Карма
+Inventory	Инвентарь
+Backpack	Рюкзак
+Bag	Сумка
+Stash	Хранилище
+Bank	Банк
+Storage	Склад
+Chest	Сундук
+Loot	Добыча
+Equipment	Экипировка
+Equip	Надеть
+Unequip	Снять
+Equipped	Надето
+Slot	Слот
+Head slot	Слот головы
+Helmet	Шлем
+Chest armor	Нагрудник
+Gloves	Перчатки
+Boots	Ботинки
+Belt	Пояс
+Cloak	Плащ
+Shoulders	Наплечники
+Leg armor	Поножи
+Ring	Кольцо
+Amulet	Амулет
+Necklace	Ожерелье
+Trinket	Аксессуар
+Relic	Реликвия
+Artifact	Артефакт
+Main hand	Правая рука
+Off hand	Левая рука
+Two-handed	Двуручное оружие
+Dual wield	Двойное владение
+Item	Предмет
+Item level	Уровень предмета
+Item type	Тип предмета
+Item description	Описание предмета
+Rarity	Редкость
+Common	Обычный
+Uncommon	Необычный
+Rare	Редкий
+Epic	Эпический
+Legendary	Легендарный
+Mythic	Мифический
+Unique	Уникальный
+Quality	Качество
+Durability	Прочность
+Weight	Вес
+Weight limit	Лимит веса
+Carry capacity	Грузоподъёмность
+Overweight	Перегрузка
+Stack	Стопка
+Stack size	Размер стопки
+Quantity	Количество
+Drop	Дроп
+Drop rate	Шанс выпадения
+Crafting	Изготовление
+Recipe	Рецепт
+Material	Материал
+Ingredient	Ингредиент
+Resource	Ресурс
+Upgrade	Улучшение
+Enchantment	Чары
+Socket	Гнездо
+Gem	Драгоценный камень
+Rune	Руна
+Reforge	Перековка
+Skin	Облик
+Cosmetic	Косметический предмет
+Dismantle	Разобрать
+Salvage	Утилизировать
+Sell	Продать
+Buy	Купить
+Sell price	Цена продажи
+Buy price	Цена покупки
+Vendor	Торговец
+Merchant	Купец
+Shop	Магазин
+Trade	Торговля
+Barter	Обмен
+Auction	Аукцион
+Auction house	Аукционный дом
+Market	Рынок
+Price	Цена
+Discount	Скидка
+Dialogue	Диалог
+Dialogue option	Вариант диалога
+Talk	Поговорить
+Speak	Говорить
+Choose	Выбрать
+Response	Ответ
+Reply	Ответить
+Greeting	Приветствие
+Farewell	Прощание
+Continue	Продолжить
+Next	Далее
+Back	Назад
+Skip	Пропустить
+Skip dialogue	Пропустить диалог
+Persuade	Убедить
+Intimidate	Запугать
+Deceive	Обмануть
+Bribe	Подкупить
+Threaten	Угрожать
+Apologize	Извиниться
+Agree	Согласиться
+Disagree	Не согласиться
+Refuse	Отказаться
+Accept	Принять
+Decline	Отклонить
+Negotiate	Вести переговоры
+Ask	Спросить
+Question	Вопрос
+Request	Просьба
+Offer	Предложение
+Promise	Обещание
+Lie	Ложь
+Truth	Правда
+Trust	Доверие
+Suspicion	Подозрение
+Friendship	Дружба
+Romance	Романтика
+Companion	Спутник
+Follower	Последователь
+Recruit	Вербовать
+Dismiss	Отпустить
+Flirt	Флирт
+Insult	Оскорбление
+Compliment	Комплимент
+Choice	Выбор
+Consequence	Последствие
+Dialogue tree	Дерево диалогов
+Subtitles	Субтитры
+Voice acting	Озвучивание
+Quest	Задание
+Quest log	Журнал заданий
+Quest chain	Цепочка заданий
+Main quest	Главное задание
+Side quest	Побочное задание
+Optional quest	Дополнительное задание
+Hidden quest	Скрытое задание
+Daily quest	Ежедневное задание
+Weekly quest	Еженедельное задание
+Repeatable quest	Повторяемое задание
+Event quest	Событийное задание
+Tutorial quest	Обучающее задание
+Quest giver	Заказчик задания
+Quest objective	Цель квеста
+Quest reward	Награда за задание
+Reward	Награда
+Experience reward	Награда опытом
+Gold reward	Денежная награда
+Item reward	Награда предметом
+Quest item	Предмет задания
+Quest tracker	Отслеживание заданий
+Track quest	Отслеживать задание
+Abandon quest	Отказаться от задания
+Accept quest	Принять задание
+Turn in	Сдать задание
+Complete	Завершить
+Completed	Завершено
+Active	Активное
+In progress	В процессе
+Failed	Провалено
+Mission	Миссия
+Mission objective	Цель миссии
+Mission complete	Миссия выполнена
+Chapter	Глава
+Act	Акт
+Campaign	Кампания
+Story	История
+Plot	Сюжет
+Cutscene	Кат-сцена
+Cinematic	Кинематографичная сцена
+Lore	Лор
+Exploration	Исследование
+Discovery	Обнаружение
+Achievement	Достижение
+Trophy	Трофей
+Challenge	Испытание
+Bounty	Охота за головами
+Contract	Контракт
+Controls	Управление
+Keyboard	Клавиатура
+Mouse	Мышь
+Gamepad	Геймпад
+Controller	Контроллер
+Touch controls	Сенсорное управление
+Move	Двигаться
+Move forward	Двигаться вперёд
+Move backward	Двигаться назад
+Move left	Двигаться влево
+Move right	Двигаться вправо
+Walk	Ходить
+Run	Бежать
+Sprint	Спринт
+Crouch	Присесть
+Prone	Лечь
+Jump	Прыжок
+Double jump	Двойной прыжок
+Glide	Планирование
+Swim	Плавать
+Climb	Карабкаться
+Fly	Полёт
+Dash	Рывок
+Dodge	Уворот
+Dodge roll	Перекат
+Block	Блокировка
+Parry	Парирование
+Counterattack	Контратака
+Attack	Атака
+Light attack	Лёгкая атака
+Heavy attack	Тяжёлая атака
+Combo	Комбо
+Fire	Стрельба
+Shoot	Стрелять
+Reload	Перезарядка оружия
+Aim	Прицеливание
+Aim down sights	Прицеливание (ADS)
+Melee	Ближний бой
+Ranged	Дальний бой
+Cast	Произнести заклинание
+Use	Использовать
+Interact	Взаимодействовать
+Pick up	Поднять
+Drop item	Выбросить предмет
+Open	Открыть
+Close	Закрыть
+Pause	Пауза
+Resume	Продолжить
+Restart	Перезапустить
+Exit	Выход
+Quit	Выйти
+Save	Сохранить
+Load	Загрузить
+Save game	Сохранить игру
+Load game	Загрузить игру
+Quick save	Быстрое сохранение
+Quick load	Быстрая загрузка
+Checkpoint	Контрольная точка
+Respawn	Возрождение
+Menu	Меню
+Main menu	Главное меню
+Pause menu	Меню паузы
+Keybind	Привязка клавиш
+Remap	Переназначить
+Hotkey	Горячая клавиша
+Hotbar	Панель быстрого доступа
+Quick slot	Быстрый слот
+Action bar	Панель действий
+Skill bar	Панель навыков
+Prompt	Подсказка
+Hint	Совет
+Tutorial	Обучение
+Tutorial prompt	Обучающая подсказка
+Sensitivity	Чувствительность
+Mouse sensitivity	Чувствительность мыши
+Invert Y	Инвертировать ось Y
+Dead zone	Мёртвая зона
+Vibration	Вибрация
+Aim assist	Помощь прицеливанию
+Auto aim	Автоприцеливание
+Skill tree	Дерево навыков
+Talent tree	Дерево талантов
+Talent	Талант
+Perk	Перк
+Passive	Пассивный навык
+Passive ability	Пассивная способность
+Active ability	Активная способность
+Node	Узел навыка
+Unlock	Разблокировать
+Unlocked	Разблокировано
+Locked	Заблокировано
+Tier	Ярус
+Branch	Ветка навыков
+Path	Путь развития
+Specialization	Специализация
+Class	Класс
+Subclass	Подкласс
+Profession	Профессия
+Role	Роль
+Build	Построение персонажа
+Respec	Сброс навыков
+Reset	Сбросить
+Skill point	Очко навыка
+Talent point	Очко таланта
+Points available	Доступно очков
+Experience points	Очки опыта
+Skill level	Уровень навыка
+Mastery	Мастерство
+Proficiency	Владение
+Trait	Черта
+Attribute	Атрибут
+Stat	Характеристика
+Stat point	Очко характеристики
+Strength	Сила
+Agility	Ловкость
+Dexterity	Проворство
+Intelligence	Интеллект
+Wisdom	Мудрость
+Constitution	Телосложение
+Vitality	Живучесть
+Endurance	Выносливость
+Luck	Удача
+Charisma	Харизма
+Perception	Восприятие
+Willpower	Сила воли
+Energy	Энергия
+Focus	Концентрация
+Rage	Ярость
+Fury	Неистовство
+Mana pool	Запас маны
+Synergy	Синергия
+Bonus	Бонус
+Multiplier	Множитель
+Scaling	Масштабирование
+Effect	Эффект
+Settings	Настройки
+Options	Параметры
+Preferences	Предпочтения
+Configuration	Конфигурация
+General	Общие
+Gameplay	Игровой процесс
+Audio	Аудио
+Video	Видео
+Graphics	Графика
+Display	Дисплей
+Sound	Звук
+Music	Музыка
+Voice	Голос
+Language	Язык
+Difficulty	Сложность
+Easy	Лёгкая
+Normal	Обычная
+Hard	Сложная
+Nightmare	Кошмар
+Accessibility	Доступность
+Colorblind mode	Режим для дальтоников
+Motion blur	Размытие движения
+Resolution	Разрешение
+Fullscreen	Полноэкранный режим
+Windowed	Оконный режим
+Borderless	Без рамки
+VSync	Вертикальная синхронизация
+Frame rate	Частота кадров
+Frame rate cap	Ограничение частоты кадров
+Target FPS	Целевой FPS
+Brightness	Яркость
+Contrast	Контрастность
+Gamma	Гамма
+Exposure	Экспозиция
+Field of view	Поле зрения
+FOV	Поле зрения (FOV)
+Anti-aliasing	Сглаживание
+TAA	TAA
+FXAA	FXAA
+MSAA	MSAA
+Shadow quality	Качество теней
+Texture quality	Качество текстур
+Mesh quality	Качество моделей
+Ambient occlusion	Окклюзия
+Bloom	Свечение
+Depth of field	Глубина резкости
+Chromatic aberration	Хроматическая аберрация
+Ray tracing	Трассировка лучей
+DLSS	DLSS
+FSR	FSR
+Upscaling	Апскейлинг
+Render scale	Масштаб рендера
+Texture filtering	Фильтрация текстур
+Anisotropic filtering	Анизотропная фильтрация
+LOD	Уровень детализации
+Draw distance	Дальность отрисовки
+View distance	Дальность обзора
+Particle quality	Качество частиц
+Water quality	Качество воды
+Grass quality	Качество травы
+Post-processing	Постобработка
+Reflections	Отражения
+Volumetric effects	Объёмные эффекты
+Fog	Туман
+Weather	Погода
+Day-night cycle	Цикл дня и ночи
+Graphics preset	Пресет графики
+Low	Низкие
+Medium	Средние
+High	Высокие
+Ultra	Ультра
+Custom	Пользовательские
+Apply	Применить
+Reset to default	Сбросить настройки
+Master volume	Общая громкость
+SFX volume	Громкость эффектов
+Music volume	Громкость музыки
+Voice volume	Громкость голосов
+Mute	Выключить звук
+Unmute	Включить звук
+Subtitle size	Размер субтитров
+Text size	Размер текста
+Crosshair color	Цвет прицела
+Minimap size	Размер мини-карты
+Show FPS	Показывать FPS
+FPS counter	Счётчик FPS
+Performance	Производительность
+Optimize	Оптимизировать
+Stutter	Статтеринг
+Lag	Лаг
+Ping	Пинг
+Latency	Задержка
+Network	Сеть
+Multiplayer	Сетевая игра
+Single-player	Одиночный режим
+Co-op	Кооператив
+Online	Онлайн
+Offline	Офлайн
+FPS	Шутер от первого лица
+First-person shooter	Шутер от первого лица (FPS)
+Third-person shooter	Шутер от третьего лица
+Tactical shooter	Тактический шутер
+Hero shooter	Геройный шутер
+Battle royale	Королевская битва
+Team deathmatch	Командный бой на смерть
+Deathmatch	Бой на смерть
+Free-for-all	Свободный бой
+Capture the flag	Захват флага
+Domination	Господство
+Control point	Точка контроля
+Spawn	Появление
+Spawn point	Точка появления
+Kill	Убийство
+Killstreak	Серия убийств
+Death	Смерть
+Death count	Количество смертей
+K/D ratio	Соотношение убийств и смертей
+Assist	Помощь
+Headshot	Выстрел в голову
+Body shot	Выстрел по телу
+Friendly fire	Огонь по союзникам
+Round	Раунд
+Match	Матч
+Overtime	Дополнительное время
+Sudden death	Внезапная смерть
+Warm-up	Разминка
+Spectator	Наблюдатель
+Spectate	Наблюдать
+Replay	Повтор
+Killcam	Камера убийства
+Hitmarker	Маркер попадания
+Damage indicator	Индикатор урона
+Gore	Кровь и жестокость
+Weapon skin	Облик оружия
+Attachment	Обвес
+Optic	Оптический прицел
+Scope	Прицел (scope)
+Silencer	Глушитель
+Muzzle	Дуло
+Grip	Рукоять
+Stock	Приклад
+Bullet	Пуля
+Shell	Патрон (гильза)
+Grenade	Граната
+Flashbang	Световая граната
+Smoke grenade	Дымовая граната
+Frag grenade	Осколочная граната
+Molotov	Коктейль Молотова
+Landmine	Мина
+Turret	Турель
+Drone	Дрон
+Helicopter	Вертолёт
+Tank	Танк
+Vehicle	Транспортное средство
+Armor piercing	Бронебойный
+Incendiary	Зажигательный
+Explosive	Взрывной
+RTS	Стратегия в реальном времени
+Real-time strategy	Стратегия в реальном времени (RTS)
+Turn-based strategy	Пошаговая стратегия
+Strategy	Стратегия
+Grand strategy	Глобальная стратегия
+4X	4X-стратегия
+Base	База
+Base building	Строительство базы
+Building	Здание
+Construction	Строительство
+Unit	Юнит
+Worker	Рабочий
+Peasant	Крестьянин
+Soldier	Солдат
+Infantry	Пехота
+Cavalry	Кавалерия
+Artillery	Артиллерия
+Air unit	Воздушный юнит
+Naval unit	Морской юнит
+Resource gathering	Сбор ресурсов
+Wood	Дерево
+Stone	Камень
+Iron	Железо
+Food	Еда
+Oil	Нефть
+Population	Население
+Population cap	Лимит населения
+Supply	Снабжение
+Supply depot	Склад снабжения
+Housing	Жильё
+Tech tree	Дерево технологий
+Technology	Технология
+Research	Исследование
+Production	Производство
+Produce	Производить
+Train	Обучать
+Queue	Очередь
+Deploy	Развернуть
+Attack move	Атака при движении
+Patrol	Патрулирование
+Guard	Охрана
+Hold position	Удерживать позицию
+Formation	Строй
+Stance	Стойка
+Aggressive stance	Агрессивная стойка
+Defensive stance	Оборонительная стойка
+Passive stance	Пассивная стойка
+Fog of war	Туман войны
+Vision	Обзор
+Sight range	Дальность обзора
+Scout	Разведчик
+Scouting	Разведка
+Intel	Разведданные
+Control group	Группа управления
+Selection	Выделение
+Select all	Выбрать всех
+Multi-select	Множественный выбор
+Pathfinding	Поиск пути
+Collision	Столкновение
+Terrain	Ландшафт
+Elevation	Высота рельефа
+Choke point	Узкий проход
+Expansion	Экспансия
+Resource node	Узел ресурса
+Harvest	Собирать
+Trade route	Торговый маршрут
+Convoy	Конвой
+Siege	Осада
+Siege engine	Осадное орудие
+Wall	Стена
+Tower	Башня
+Fort	Форт
+Castle	Замок
+Gate	Ворота
+Defense	Оборона
+Offense	Наступление
+Harass	Харасс
+Micro	Микроконтроль
+Macro	Макроконтроль
+Economy	Экономика
+Income	Доход
+Tax	Налог
+Population growth	Рост населения
+Morale	Боевой дух
+Fatigue	Усталость
+Supply line	Линия снабжения
+Tactical pause	Тактическая пауза
+MMO	Массовая многопользовательская онлайн-игра
+MMORPG	Массовая многопользовательская ролевая онлайн-игра
+Server	Сервер
+Client	Клиент
+Realm	Королевство
+Shard	Шард
+Instance	Инстанс
+Dungeon	Подземелье
+Raid boss	Босс рейда
+Boss	Босс
+Elite	Элитный
+Mob	Моб
+NPC	Неигровой персонаж
+Player	Игрок
+Player character	Персонаж игрока
+Alt	Альтернативный персонаж
+Main character	Основной персонаж
+Tank	Танк
+Healer	Лекарь
+Damage dealer	Наносящий урон
+Support	Поддержка
+Group finder	Поиск группы
+LFG	Поиск группы (LFG)
+LFR	Поиск рейда (LFR)
+Matchmaking	Подбор игроков
+Raid group	Рейдовая группа
+Guild hall	Зал гильдии
+Guild bank	Банк гильдии
+Guild roster	Список гильдии
+Guild chat	Чат гильдии
+Whisper	Личное сообщение
+Global chat	Общий чат
+Trade chat	Торговый чат
+Emote	Емоут
+Friend list	Список друзей
+Ignore list	Список игнорируемых
+Report	Пожаловаться
+PvP	PvP (игрок против игрока)
+PvE	PvE (игрок против окружения)
+Player vs Player	Игрок против игрока
+Player vs Environment	Игрок против окружения
+War mode	Режим войны
+Battleground	Поле боя
+Arena	Арена
+Ranked	Рейтинговый
+Rating	Рейтинг
+Leaderboard	Таблица лидеров
+Season	Сезон
+Season pass	Сезонный пропуск
+Battle pass	Боевой пропуск
+Progression	Прогрессия
+Grind	Гринд
+Farming	Фарм
+AFK	AFK (отсутствую)
+BiS	BiS (лучшее в слоте)
+Server lag	Задержка сервера
+Disconnect	Отключение
+Reconnect	Восстановление соединения
+Tick rate	Частота тиков
+Tick	Тик
+High ping	Высокий пинг
+

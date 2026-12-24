@@ -1,0 +1,25 @@
+# Local output and binary dependencies
+**/bin/
+**/obj/
+.vs/
+.vscode/
+.DS_Store
+*.pdb
+*.log
+*.user
+*.zip
+*.exe
+*.dll
+*.wasm
+*.bin
+*.traineddata
+*.ttf
+*.tar.gz
+macOS/payload/
+macOS/bundle-*/
+artifacts/
+*.env
+.env*
+opencode.json
+custom.tsv
+model-cache.tsv

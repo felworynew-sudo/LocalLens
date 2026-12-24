@@ -1,0 +1,820 @@
+New Game	Новая игра
+Load Game	Загрузить игру
+Save Game	Сохранить игру
+Start New Game	Начать новую игру
+Resume	Продолжить
+Resume Game	Продолжить игру
+Exit	Выход
+Options	Параметры
+Save changes	Сохранить изменения
+Settings	Настройки
+Cancel	Отмена
+Save	Сохранить
+Save as	Сохранить как
+Save all	Сохранить всё
+Start	Начать
+Quit	Выйти
+Quit Game	Выйти из игры
+Exit Game	Выйти из игры
+Exit to Desktop	Выйти на рабочий стол
+Exit to Menu	Выйти в меню
+Continue	Продолжить
+Continue Game	Продолжить игру
+Preferences	Параметры
+Play	Играть
+Play Again	Играть снова
+Retry	Повторить
+Back	Назад
+Accept	Принять
+Close	Закрыть
+Next	Далее
+Previous	Назад
+Apply	Применить
+Apply changes	Применить изменения
+Discard changes	Отменить изменения
+Download	Скачать
+Upload	Загрузить
+Confirm	Подтвердить
+Confirm selection	Подтвердить выбор
+OK	ОК
+Yes	Да
+No	Нет
+Done	Готово
+Finish	Готово
+Skip	Пропустить
+Select	Выбрать
+Choose	Выбрать
+Select an option	Выберите вариант
+Choose an option	Выберите вариант
+Delete	Удалить
+Remove	Удалить
+Add	Добавить
+Edit	Правка
+Rename	Переименовать
+Search	Поиск
+Find	Найти
+Refresh	Обновить
+Reload	Перезагрузить
+Reset	Сбросить
+Restore	Восстановить
+Default	По умолчанию
+Advanced	Дополнительно
+Custom	Пользовательский
+Auto	Авто
+Manual	Вручную
+File	Файл
+Open	Открыть
+New	Создать
+Print	Печать
+Print preview	Предварительный просмотр
+Copy	Копировать
+Cut	Вырезать
+Paste	Вставить
+Undo	Отменить
+Redo	Повторить
+Select all	Выделить всё
+Help	Справка
+About	О программе
+Close all	Закрыть всё
+Close window	Закрыть окно
+New window	Новое окно
+New tab	Новая вкладка
+Minimize	Свернуть
+Maximize	Развернуть
+Restore down	Восстановить
+Full screen	Полноэкранный режим
+Exit full screen	Выйти из полноэкранного режима
+Windowed mode	Оконный режим
+Fullscreen mode	Полноэкранный режим
+Minimize to tray	Свернуть в трей
+Switch to	Переключиться
+Open with	Открыть с помощью
+Run as administrator	Запуск от имени администратора
+Properties	Свойства
+Details	Подробности
+View	Вид
+Tools	Сервис
+Go	Перейти
+Home	Главная
+Forward	Вперёд
+Stop	Стоп
+Restart	Перезапустить
+Restart now	Перезапустить сейчас
+Shut down	Выключить
+Update	Обновить
+Check for updates	Проверить обновления
+Install	Установить
+Uninstall	Удалить
+Install now	Установить сейчас
+Browse	Обзор
+Browse files	Выбрать файлы
+Choose file	Выбрать файл
+Select folder	Выбрать папку
+New folder	Новая папка
+Move	Переместить
+Copy to	Копировать в
+Move to	Переместить в
+Move up	Переместить вверх
+Move down	Переместить вниз
+Size	Размер
+Type	Тип
+Name	Имя
+Date modified	Дата изменения
+Sort by	Сортировать по
+Group by	Группировать по
+Filter	Фильтр
+List	Список
+Grid	Сетка
+Details view	Подробный вид
+Enable	Включить
+Disable	Отключить
+Turn on	Включить
+Turn off	Выключить
+Clear	Очистить
+Backup	Резервная копия
+Restore defaults	Восстановить значения по умолчанию
+Basic	Базовый
+Change	Изменить
+Show	Показать
+Hide	Скрыть
+More	Ещё
+Less	Меньше
+All	Все
+None	Нет
+Other	Другое
+Unknown	Неизвестно
+Optional	Необязательно
+Required	Обязательно
+Recommended	Рекомендуется
+On	Вкл.
+Off	Выкл.
+Enabled	Включено
+Disabled	Отключено
+Recent	Недавние
+Favorites	Избранное
+Pinned	Закреплено
+Pin	Закрепить
+Unpin	Открепить
+Description	Описание
+Title	Название
+Text	Текст
+Value	Значение
+Minimum	Минимум
+Min	Минимум
+Maximum	Максимум
+Max	Максимум
+Total	Всего
+Count	Количество
+Page	Страница
+Pages	Страницы
+First	Первый
+Last	Последний
+Step	Шаг
+Next step	Следующий шаг
+Loading	Загрузка
+Loading...	Загрузка...
+Please wait	Пожалуйста, подождите
+Please wait...	Пожалуйста, подождите...
+Saving...	Сохранение...
+Processing...	Обработка...
+Connecting...	Подключение...
+Downloading...	Загрузка...
+Installing...	Установка...
+Searching...	Поиск...
+Loading, please wait	Загрузка, пожалуйста, подождите
+Ready	Готово
+Working...	Выполняется...
+Completed	Завершено
+Failed	Ошибка
+Success	Успешно
+Error	Ошибка
+Warning	Предупреждение
+Information	Информация
+Notice	Уведомление
+Are you sure?	Вы уверены?
+Do you want to continue?	Вы хотите продолжить?
+Are you sure you want to exit?	Вы уверены, что хотите выйти?
+Changes saved	Изменения сохранены
+Settings saved	Настройки сохранены
+Unsaved changes	Несохранённые изменения
+No changes	Без изменений
+General	Общие
+Appearance	Внешний вид
+Theme	Тема
+Dark mode	Тёмная тема
+Light mode	Светлая тема
+Privacy	Конфиденциальность
+Security	Безопасность
+Notifications	Уведомления
+Sounds	Звуки
+System	Система
+Network	Сеть
+Devices	Устройства
+Personalization	Персонализация
+Time and language	Время и язык
+Gaming	Игры
+Account	Учётная запись
+Profile	Профиль
+Username	Имя пользователя
+Password	Пароль
+Email	Электронная почта
+Remember me	Запомнить меня
+Forgot password?	Забыли пароль?
+Sign in	Войти
+Sign out	Выйти
+Sign up	Зарегистрироваться
+Register	Регистрация
+Log in	Войти
+Log out	Выйти
+Submit	Отправить
+Send	Отправить
+Message	Сообщение
+Messages	Сообщения
+Chat	Чат
+Inbox	Входящие
+Sent	Отправленные
+Drafts	Черновики
+Spam	Спам
+Trash	Корзина
+Archive	Архив
+Reply	Ответить
+Reply all	Ответить всем
+Forward email	Переслать
+Compose	Создать письмо
+Mark as read	Отметить как прочитанное
+Mark as unread	Отметить как непрочитанное
+Attach file	Прикрепить файл
+Share	Поделиться
+Copy link	Копировать ссылку
+Open link in new tab	Открыть ссылку в новой вкладке
+Search bar	Строка поиска
+Address bar	Адресная строка
+Bookmarks	Закладки
+Downloads	Загрузки
+History	История
+Clear browsing data	Очистить данные просмотра
+Incognito mode	Режим инкогнито
+Zoom in	Увеличить
+Zoom out	Уменьшить
+Don't show again	Больше не показывать
+Do not show again	Больше не показывать
+Never show again	Больше не показывать
+Learn more	Подробнее
+More info	Подробнее
+Got it	Понятно
+I understand	Я понимаю
+Thank you	Спасибо
+Thanks	Спасибо
+Welcome	Добро пожаловать
+Good luck	Удачи
+Have fun	Приятной игры
+Enjoy	Наслаждайтесь
+Connection lost	Соединение потеряно
+Reconnecting...	Переподключение...
+Reconnect	Переподключиться
+Player	Игрок
+Guest	Гость
+Admin	Администратор
+Administrator	Администратор
+Online	В сети
+Offline	Не в сети
+Connected	Подключено
+Disconnected	Отключено
+Server	Сервер
+Multiplayer	Сетевая игра
+Singleplayer	Одиночная игра
+Co-op	Кооператив
+Lobby	Лобби
+Matchmaking	Подбор игры
+Invite	Пригласить
+Invitation	Приглашение
+Join	Присоединиться
+Leave	Покинуть
+Kick	Исключить
+Ban	Заблокировать
+Report	Пожаловаться
+Mute	Без звука
+Unmute	Включить звук
+Team	Команда
+Party	Группа
+Guild	Гильдия
+Friends	Друзья
+Friend	Друг
+Players	Игроки
+Waiting for players	Ожидание игроков
+Waiting...	Ожидание...
+Start Game	Начать игру
+Start Match	Начать матч
+Match	Матч
+Game	Игра
+Mode	Режим
+Game mode	Режим игры
+Select mode	Выбрать режим
+Select character	Выбрать персонажа
+Select level	Выбрать уровень
+Character	Персонаж
+Character creation	Создание персонажа
+Create character	Создать персонажа
+Delete character	Удалить персонажа
+Class	Класс
+Race	Раса
+Gender	Пол
+Male	Мужской
+Female	Женский
+Age	Возраст
+Customize	Настроить
+Customization	Настройка
+You	Вы
+Your	Ваш
+Main Menu	Главное меню
+Quick Save	Быстрое сохранение
+Quick Load	Быстрая загрузка
+Autosave	Автосохранение
+Manual save	Ручное сохранение
+Save slot	Слот сохранения
+Empty slot	Пустой слот
+Overwrite save	Перезаписать сохранение
+Delete save	Удалить сохранение
+Game saved	Игра сохранена
+Game loaded	Игра загружена
+Loading game	Загрузка игры
+Saving game	Сохранение игры
+Paused	Пауза
+Pause	Пауза
+Restart level	Начать уровень заново
+Restart game	Начать игру заново
+Return to menu	Вернуться в меню
+Back to menu	Вернуться в меню
+Game over	Игра окончена
+Victory	Победа
+Defeat	Поражение
+You win	Вы победили
+You died	Вы погибли
+You have died	Вы погибли
+Try again	Попробовать снова
+New Game+	Новая игра+
+Press any key	Нажмите любую клавишу
+Press any key to continue	Нажмите любую клавишу, чтобы продолжить
+Press any key to continue...	Нажмите любую клавишу, чтобы продолжить...
+Press any button	Нажмите любую кнопку
+Press Enter	Нажмите Enter
+Press Enter to continue	Нажмите Enter, чтобы продолжить
+Press Esc to pause	Нажмите Esc для паузы
+Press E to interact	Нажмите E для взаимодействия
+Press F to interact	Нажмите F для взаимодействия
+Press Space to jump	Нажмите Space, чтобы прыгнуть
+Press F1 for help	Нажмите F1 для справки
+Click to continue	Нажмите, чтобы продолжить
+Tap to continue	Коснитесь, чтобы продолжить
+Hold Shift to sprint	Удерживайте Shift для бега
+Hold to sprint	Удерживайте для бега
+Use W A S D to move	Используйте W A S D для перемещения
+Press Ctrl + Alt + Shift + T to toggle translation	Нажмите Ctrl + Alt + Shift + T для переключения перевода
+Controls	Управление
+Control settings	Настройки управления
+Key bindings	Привязка клавиш
+Key binding	Привязка клавиш
+Change key bindings	Изменить привязку клавиш
+Keyboard	Клавиатура
+Mouse	Мышь
+Gamepad	Геймпад
+Controller	Контроллер
+Sensitivity	Чувствительность
+Mouse sensitivity	Чувствительность мыши
+Invert Y axis	Инвертировать ось Y
+Vibration	Вибрация
+Camera	Камера
+Audio	Звук
+Sound	Звук
+Music	Музыка
+Music volume	Громкость музыки
+Sound effects	Звуковые эффекты
+SFX volume	Громкость эффектов
+Master volume	Общая громкость
+Voice volume	Громкость голоса
+Subtitles	Субтитры
+Language	Язык
+Graphics	Графика
+Video	Видео
+Display	Экран
+Resolution	Разрешение
+Change resolution	Изменить разрешение
+Window mode	Режим окна
+VSync	Вертикальная синхронизация
+V-Sync	Вертикальная синхронизация
+Quality	Качество
+Graphics quality	Качество графики
+Low	Низкий
+Medium	Средний
+High	Высокий
+Ultra	Ультра
+Show FPS	Показать FPS
+FPS counter	Счётчик FPS
+Brightness	Яркость
+Gamma	Гамма
+Field of view	Поле зрения
+Difficulty	Сложность
+Easy	Лёгкий
+Normal	Обычный
+Hard	Сложный
+Very hard	Очень сложный
+Credits	Титры
+Patch notes	Список изменений
+Version	Версия
+Tutorial	Обучение
+Skip tutorial	Пропустить обучение
+Hint	Подсказка
+Tips	Советы
+Loading screen	Экран загрузки
+Change display settings	Изменить настройки отображения
+Display settings	Настройки отображения
+Display preferences	Настройки отображения
+Change display preferences	Изменить настройки отображения
+Apply display settings	Применить настройки отображения
+Save display settings	Сохранить настройки отображения
+Change your settings	Измените настройки
+Change your display preferences	Измените настройки отображения
+Adjust your display preferences	Настройте параметры отображения
+Set your display preferences	Настройте параметры отображения
+Screen settings	Настройки экрана
+Game settings	Настройки игры
+System settings	Системные настройки
+Audio settings	Настройки звука
+Video settings	Настройки видео
+Graphics settings	Настройки графики
+Health	Здоровье
+Health bar	Полоса здоровья
+Mana	Мана
+Mana bar	Полоса маны
+Stamina	Выносливость
+Stamina bar	Полоса выносливости
+Energy	Энергия
+Energy bar	Полоса энергии
+Experience	Опыт
+Experience bar	Полоса опыта
+Level	Уровень
+Level up	Повышение уровня
+Level complete	Уровень пройден
+XP	Опыт
+Gold	Золото
+Silver	Серебро
+Coins	Монеты
+Currency	Валюта
+Score	Счёт
+High score	Рекорд
+Best score	Лучший счёт
+Timer	Таймер
+Time left	Осталось времени
+Time	Время
+Lives	Жизни
+Lives remaining	Осталось жизней
+Attempts remaining	Осталось попыток
+5 attempts remaining	Осталось 5 попыток
+10 seconds left	Осталось 10 секунд
+3 lives remaining	Осталось 3 жизни
+Wave	Волна
+Round	Раунд
+Kills	Убийства
+Deaths	Смерти
+Assists	Помощь
+Combo	Комбо
+Streak	Серия
+Rank	Ранг
+Ranking	Рейтинг
+Leaderboard	Таблица лидеров
+Objectives	Задачи
+Objective	Цель задания
+Mission	Задание
+Mission complete	Задание выполнено
+Mission failed	Задание провалено
+Quest	Квест
+Side quest	Побочное задание
+Main quest	Основное задание
+Complete	Завершить
+In progress	В процессе
+New objective	Новая цель
+Objective complete	Цель выполнена
+Quest complete	Задание выполнено
+Quest log	Журнал заданий
+Journal	Журнал
+Map	Карта
+World map	Карта мира
+Minimap	Мини-карта
+Compass	Компас
+Waypoint	Точка пути
+Marker	Маркер
+Distance	Расстояние
+Coordinates	Координаты
+Location	Расположение
+Area	Область
+Region	Регион
+Fast travel	Быстрое перемещение
+Travel	Путешествие
+Explore	Исследовать
+Exploration	Исследование
+Discover	Обнаружить
+Discovered	Обнаружено
+Undiscovered	Не обнаружено
+Inventory	Инвентарь
+Backpack	Рюкзак
+Bag	Сумка
+Stash	Хранилище
+Storage	Хранилище
+Chest	Сундук
+Bank	Банк
+Item	Предмет
+Items	Предметы
+Equipment	Экипировка
+Equip	Надеть
+Unequip	Снять
+Equipped	Надето
+Weapon	Оружие
+Armor	Броня
+Shield	Щит
+Helmet	Шлем
+Gloves	Перчатки
+Boots	Ботинки
+Belt	Пояс
+Cloak	Плащ
+Ring	Кольцо
+Amulet	Амулет
+Necklace	Ожерелье
+Potion	Зелье
+Health Potion	Зелье здоровья
+Mana Potion	Зелье маны
+Consumable	Расходуемый предмет
+Material	Материал
+Ingredient	Ингредиент
+Resource	Ресурс
+Resources	Ресурсы
+Crafting	Изготовление
+Recipe	Рецепт
+Upgrade	Улучшение
+Repair	Ремонт
+Durability	Прочность
+Weight	Вес
+Quantity	Количество
+Stack	Стопка
+Rarity	Редкость
+Common	Обычный
+Uncommon	Необычный
+Rare	Редкий
+Epic	Эпический
+Legendary	Легендарный
+Mythic	Мифический
+Unique	Уникальный
+Sell	Продать
+Buy	Купить
+Shop	Магазин
+Vendor	Торговец
+Merchant	Купец
+Price	Цена
+Buy price	Цена покупки
+Sell price	Цена продажи
+Discount	Скидка
+Trade	Торговля
+Market	Рынок
+Auction	Аукцион
+Auction House	Аукционный дом
+Loot	Добыча
+Drop	Выпадение
+Pick up	Подобрать
+Use	Использовать
+Use item	Использовать предмет
+Drop item	Выбросить предмет
+Give	Дать
+Take	Взять
+Inspect	Осмотреть
+Locked	Заблокировано
+Unlocked	Разблокировано
+Lock	Закрыть
+Unlock	Открыть
+Key	Ключ
+Key item	Ключевой предмет
+Door key	Ключ от двери
+Find the key	Найти ключ
+The door is locked	Дверь заперта
+Door locked	Дверь заперта
+You need a key	Вам нужен ключ
+You need a key to unlock this door	Чтобы открыть эту дверь, нужен ключ
+Unlock the door	Открыть дверь
+Open the gates	Откройте ворота
+Open door	Открыть дверь
+Close door	Закрыть дверь
+Attack	Атака
+Defend	Защита
+Block	Блок
+Dodge	Уклонение
+Jump	Прыжок
+Run	Бег
+Walk	Ходьба
+Sprint	Бег
+Crouch	Присесть
+Interact	Взаимодействовать
+Ability	Способность
+Abilities	Способности
+Skill	Навык
+Skills	Навыки
+Spell	Заклинание
+Magic	Магия
+Cooldown	Перезарядка
+Cast	Применить
+Heal	Лечить
+Healing	Лечение
+Damage	Урон
+Critical hit	Критический удар
+Attack speed	Скорость атаки
+Movement speed	Скорость передвижения
+Defense	Защита
+Accuracy	Точность
+Evasion	Уклонение
+Crit chance	Шанс критического удара
+Crit damage	Урон от критического удара
+Ammo	Боеприпасы
+Reload Weapon	Перезарядить
+Fire	Огонь
+Shoot	Стрелять
+Aim	Прицелиться
+Target	Цель
+Enemy	Враг
+Enemies	Враги
+Ally	Союзник
+Allies	Союзники
+Boss	Босс
+Boss fight	Бой с боссом
+Battle	Битва
+Combat	Бой
+Fight	Сражаться
+Respawn	Возрождение
+Respawning...	Возрождение...
+Checkpoint	Контрольная точка
+Checkpoint reached	Достигнута контрольная точка
+Checkpoint saved	Контрольная точка сохранена
+Checkpoint restored	Контрольная точка восстановлена
+Last checkpoint restored	Последняя контрольная точка восстановлена
+The last checkpoint has been restored	Последняя контрольная точка восстановлена
+Returning to last checkpoint	Возврат к последней контрольной точке
+Restoring last checkpoint	Восстановление последней контрольной точки
+Loading checkpoint...	Загрузка контрольной точки...
+Dialogue	Диалог
+Dialogue option	Вариант диалога
+Talk	Поговорить
+Choice	Выбор
+Response	Ответ
+Agree	Согласиться
+Disagree	Не согласиться
+Refuse	Отказаться
+Decline	Отклонить
+Persuade	Убедить
+Intimidate	Запугать
+Bribe	Подкупить
+Apologize	Извиниться
+Achievements	Достижения
+Achievement	Достижение
+Achievement unlocked	Достижение разблокировано
+Achievement unlocked!	Достижение разблокировано!
+New achievement	Новое достижение
+Achievement earned	Достижение получено
+Achievement complete	Достижение выполнено
+Achievement progress	Прогресс достижения
+Secret achievement	Секретное достижение
+Hidden achievement	Скрытое достижение
+All achievements unlocked	Все достижения разблокированы
+Achievement points	Очки достижений
+Trophy	Трофей
+Trophy earned	Трофей получен
+View achievements	Посмотреть достижения
+Unlock achievements	Разблокировать достижения
+Press	Нажмите
+Hold	Удерживайте
+Click	Нажмите
+Tap	Коснитесь
+Load	Загрузить
+Now	Сейчас
+Menu	Меню
+Discard	Отменить
+Keep	Оставить
+Sort	Сортировать
+Zoom	Масштаб
+Screenshot	Скриншот
+Take screenshot	Сделать скриншот
+Photo mode	Фоторежим
+Save screenshot	Сохранить скриншот
+Hide UI	Скрыть интерфейс
+Show UI	Показать интерфейс
+HUD	Интерфейс
+Interface	Интерфейс
+Crosshair	Прицел
+Reticle	Сетка прицела
+Kill feed	Лента убийств
+Damage numbers	Числа урона
+Hit points	Очки здоровья
+HP	Здоровье
+MP	Мана
+Buff	Усиление
+Debuff	Ослабление
+Poison	Яд
+Bleed	Кровотечение
+Burn	Горение
+Freeze	Заморозка
+Stun	Оглушение
+Slow	Замедление
+Haste	Ускорение
+Regeneration	Регенерация
+Invulnerable	Неуязвимый
+Stealth	Скрытность
+Threat	Угроза
+Taunt	Провокация
+Lock on	Захват цели
+Target locked	Цель захвачена
+Notification	Уведомление
+Fame	Слава
+Honor	Честь
+Reputation	Репутация
+Karma	Карма
+Morality	Мораль
+Renown	Известность
+Alignment	Мировоззрение
+Neutral	Нейтральный
+Hostile	Враждебный
+Friendly	Дружелюбный
+Raid	Рейд
+Use the lever next to the stone archway.	Используйте рычаг рядом с каменной аркой.
+Window	Окно
+Workspace	Рабочая область
+Workspaces	Рабочие области
+Open workspace	Открыть рабочую область
+Close workspace	Закрыть рабочую область
+Save workspace as	Сохранить рабочую область как
+Workbench	Рабочая среда
+Commonly used	Часто используемые
+Frequently used	Часто используемые
+Recently used	Недавние
+User	Профиль
+Users	Пользователи
+User settings	Настройки пользователя
+Workspace settings	Настройки рабочей области
+Search settings	Поиск настроек
+Settings editor	Редактор настроек
+Text editor	Текстовый редактор
+Code editor	Редактор кода
+Editor	Редактор
+Features	Функции
+Application	Приложение
+Applications	Приложения
+Extensions	Расширения
+Extension	Расширение
+Add-ons	Дополнения
+Plugins	Плагины
+Files	Файлы
+Folders	Папки
+Files: Auto Save	Файлы: автосохранение
+Auto save	Автосохранение
+Auto save delay	Задержка автосохранения
+After delay	С задержкой
+afterDelay	С задержкой
+onFocusChange	При смене фокуса
+onWindowChange	При смене окна
+On focus change	При смене фокуса
+On window change	При смене окна
+Show all settings	Показать все настройки
+Reset settings	Сбросить настройки
+Keyboard shortcuts	Сочетания клавиш
+Command palette	Палитра команд
+Source control	Управление версиями
+Terminal	Терминал
+Output	Вывод
+Problems	Проблемы
+Explorer	Проводник
+Open folder	Открыть папку
+Recent files	Недавние файлы
+New file	Создать файл
+Word wrap	Перенос по словам
+Font family	Гарнитура шрифта
+Font size	Размер шрифта
+Line height	Высота строки
+Line numbers	Номера строк
+Campaigns	Кампании
+Map editor	Редактор карт
+Level editor	Редактор уровней
+Scenario editor	Редактор сценариев
+Community	Сообщество
+New recruits	Новые бойцы
+Single player	Одиночная игра
+Select campaign	Выбор кампании
+Select difficulty	Выбор сложности
+Difficulty level	Уровень сложности
+Load saved game	Загрузить сохранение
+Current turn	Текущий ход
+End turn	Завершить ход
+Next turn	Следующий ход
+Gold carryover	Перенос золота
+Expected gold carryover reward	Ожидаемый бонус за перенос золота
+Expected gold carryover reward: Low	Бонус за перенос золота: низкий
+Expected gold carryover reward: Medium	Бонус за перенос золота: средний
+Expected gold carryover reward: High	Бонус за перенос золота: высокий
+Victory conditions	Условия победы
+Defeat conditions	Условия поражения
+Tutorials	Обучение
+User interface	Интерфейс
+Advanced settings	Дополнительные настройки
