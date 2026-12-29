@@ -24,12 +24,13 @@ internal readonly struct ScrollRowsStep
     public readonly int Dy;
     public readonly Rectangle Strip; // Padded, bounded region in frame coordinates
     public readonly int Edge;        // Inferred panel leading edge (bottom or top)
+    public readonly int KnownEdge;   // measured last visible row edge, in capture coordinates
     public readonly int RowHeight;
     public readonly int RowGap;
-    public ScrollRowsStep(int direction, int rows, int dy, Rectangle strip, int edge, int rowHeight, int rowGap)
+    public ScrollRowsStep(int direction, int rows, int dy, Rectangle strip, int edge, int rowHeight, int rowGap, int knownEdge=-1)
     {
         Direction = direction; Rows = rows; Dy = dy; Strip = strip; Edge = edge;
-        RowHeight = rowHeight; RowGap = rowGap;
+        RowHeight = rowHeight; RowGap = rowGap; KnownEdge=knownEdge;
     }
 }
 
@@ -48,6 +49,9 @@ internal sealed class ScrollRowsTicket
     public Size FrameSize;
     public int Direction;
     public long StartedAt;
+    public int KnownEdge=-1;
+    public long ReaderMs;
+    public bool EdgeRetry,EdgeRead;
     public Frame Pixels = default!;
     public string? Error;
     public volatile List<LabelPatch>? Completed;
@@ -251,7 +255,8 @@ internal static class ScrollRowsPlanner
         }
         strip = ClampRegion(strip, dirFinal, frame);
         if (strip.Width <= 0 || strip.Height <= 0) return null;
-        return new ScrollRowsStep(dirFinal, n, dy, strip, edge, rowHeight, rowGap);
+        return new ScrollRowsStep(dirFinal, n, dy, strip, edge, rowHeight, rowGap,
+            dirFinal<0?maxAfterBottom:minAfterTop);
     }
 
     // Hard bounds for one immutable crop copy; keeps the leading edge when trim needed.
@@ -310,6 +315,59 @@ internal static class ScrollRowsPlanner
         if (crop.Bottom < frame.Height && localBox.Bottom >= crop.Height - Edge) return true;
         return false;
     }
+
+    // Only the uncovered end of a verified moving column can need a second
+    // look. A WinRT reader may return a neighbour yet omit a complete short
+    // word near the crop edge. Do not retry a blank, texture or partial row.
+    internal static Rectangle MissingInk(Frame f, int direction, int knownEdge,
+        List<(string Text, Rectangle Box)> read)
+    {
+        if(f.W<26||f.H<14||direction==0)return Rectangle.Empty;
+        int first=direction<0?Math.Max(0,f.H-84):0;
+        int last=direction<0?f.H:Math.Min(84,f.H);
+        if(knownEdge>=0){
+            if(direction<0)first=Math.Max(first,knownEdge);
+            else last=Math.Min(last,knownEdge);
+        }
+        foreach(var item in read){
+            if(direction<0)first=Math.Max(first,item.Box.Bottom);
+            else last=Math.Min(last,item.Box.Top);
+        }
+        if(last-first<12)return Rectangle.Empty;
+        int bg=f.At(1,(first+last)/2);
+        int l=f.W,r=-1,t=last,b=-1,pixels=0,runs=0;
+        for(int y=first;y<last;y++){
+            if(Frame.Diff(f.At(1,y),bg)>8||Frame.Diff(f.At(f.W-2,y),bg)>8)
+                return Rectangle.Empty;
+            bool ink=false;
+            for(int x=2;x<f.W-2;x++){
+                if(Frame.Diff(f.At(x,y),bg)<32){ink=false;continue;}
+                if(!ink)runs++;
+                ink=true;
+                l=Math.Min(l,x);r=Math.Max(r,x);
+                t=Math.Min(t,y);b=y;
+                if(++pixels>5200||r-l>220||b-t>38)return Rectangle.Empty;
+            }
+        }
+        if(l<3||r>=f.W-3||t<first+2||b>=last-2)return Rectangle.Empty;
+        int w=r-l+1,h=b-t+1;
+        if(h<8||w<Math.Max(15,h)||runs<h*2||pixels*20<w*h||pixels*10>w*h*7)
+            return Rectangle.Empty;
+        return Rectangle.FromLTRB(l,t,r+1,b+1);
+    }
+
+    // One word, doubled against a neutral margin. OCR supplies text only;
+    // all geometry, masks and backgrounds are measured on original pixels.
+    internal static bool RetryCovers(Rectangle result, Rectangle ink)
+    {
+        var expected=new Rectangle(16,16,ink.Width*2,ink.Height*2);
+        var overlap=Rectangle.Intersect(result,expected);
+        return ink.Width>0&&ink.Height>0&&overlap.Width*4>=expected.Width*3&&
+            overlap.Height*3>=expected.Height*2&&Rectangle.Inflate(expected,8,8).Contains(result);
+    }
+
+    internal static int LaunchGap(int travel,long lastOcrMs) =>
+        travel>=24&&lastOcrMs is >0 and <=16 ? 42 : 60;
 
     public static LabelPatch TranslatePatch(LabelPatch patch, Rectangle crop)
         => Motion.Shift(patch, crop.X, crop.Y);
@@ -376,12 +434,13 @@ internal sealed class ScrollRowsAccumulator
     public long LastSeenAt { get; private set; }
     public int LastRows { get; private set; }
     public int LastDy { get; private set; }
+    public int KnownEdge { get; private set; }=-1;
     public bool HasPending => Region.Width > 0 && Region.Height > 0;
     public bool Ready => HasPending && Travel >= ScrollRowsPlanner.MinReveal;
 
     public void Reset()
     {
-        Direction = 0; Region = Rectangle.Empty; Travel = 0; LastSeenAt = 0; LastRows = 0; LastDy = 0;
+        Direction = 0; Region = Rectangle.Empty; Travel = 0; LastSeenAt = 0; LastRows = 0; LastDy = 0; KnownEdge=-1;
     }
 
     public void Consume() => Reset();
@@ -414,12 +473,13 @@ internal sealed class ScrollRowsAccumulator
         LastSeenAt = now;
         LastRows = step.Rows;
         LastDy = step.Dy;
+        KnownEdge=step.KnownEdge;
     }
 }
 
 internal sealed partial class Live
 {
-    const long ScrollRowsMinGapMs = 60;
+    long scrollRowsReaderMs;
     const long ScrollRowsFlightTimeoutMs = 1800;
     const long ScrollRowsFailureCooldownMs = 250;
 
@@ -438,7 +498,7 @@ internal sealed partial class Live
         scrollRowsAcc.Reset();
         scrollRowsFlight = null;
         scrollRowsBusy = false;
-        scrollRowsNextAt = 0;
+        scrollRowsNextAt = scrollRowsReaderMs = 0;
         scrollRowsLastCrop=Rectangle.Empty;
         scrollRowsDirection=0;
         scrollRowsPriorityUntil=scrollRowsFallbackAt=0;
@@ -481,8 +541,13 @@ internal sealed partial class Live
             scrollRowsBusy = false;
         }
 
+        PrepareCommands(f,now,!step.HasValue);
         if (!scrollRowsAcc.Ready) return;
-        if (!ScrollRowsPlanner.CanLaunch(sourceSetting, targetSetting, effectiveSource, sourceLanguage, ocr.Checked, languageIssue))
+        // A ready result and a new step can land in the same capture. Consume
+        // it now, after direction validation, instead of delaying the next crop
+        // by a whole tick. The usual delivery also handles mid-tick completion.
+        if(scrollRowsFlight?.Completed!=null)ScrollRowsDeliver(f,now);
+        if (!ScrollRowsPlanner.CanLaunch(sourceSetting, targetSetting, effectiveSource, sourceLanguage, ReadPictures, languageIssue))
         {
             scrollRowsAcc.Reset();
             return;
@@ -491,14 +556,18 @@ internal sealed partial class Live
         if(scrollRowsFallbackAt==0||now>scrollRowsPriorityUntil+ScrollRowsAccumulator.HoldMs)
             scrollRowsFallbackAt=now+420;
         scrollRowsPriorityUntil=now+100;
-        if (scrollRowsBusy || Volatile.Read(ref scrollRowsActiveWorkers) != 0 ||
-            now < scrollRowsNextAt) return;
-
         int direction = scrollRowsAcc.Direction;
         var region=ScrollRowsPlanner.ExtendLeadingEdge(scrollRowsAcc.Region,direction,size,
             scrollRowsLastCrop,scrollRowsDirection,72);
         scrollRowsLastCrop=region;
         if (region.Width < 16 || region.Height < 16) { scrollRowsAcc.Reset(); return; }
+        // A new physical step can resolve immediately even when OCR is busy.
+        // Idle captures never probe the same pixels over and over.
+        if(step.HasValue&&TryCommandInk(f,region,direction,scrollRowsAcc.KnownEdge,scrollRowsAcc.Travel)){
+            scrollRowsAcc.Consume();
+            return;
+        }
+        if(scrollRowsBusy||Volatile.Read(ref scrollRowsActiveWorkers)!=0||now<scrollRowsNextAt)return;
         Frame crop;
         try { crop = new Frame(f, region); }
         catch { scrollRowsAcc.Reset(); return; }
@@ -509,10 +578,14 @@ internal sealed partial class Live
             SourceSetting = sourceSetting, TargetSetting = targetSetting, SourceCode = effectiveSource ?? "en",
             Crop = region, FrameSize = size, Direction = direction, StartedAt = now, Pixels = crop
         };
+        // A job can start one or more idle captures after the movement.
+        // Preserve the measured edge even when this tick has no moving rows.
+        if(scrollRowsAcc.KnownEdge>=0)
+            ticket.KnownEdge=Math.Clamp(scrollRowsAcc.KnownEdge-region.Top,0,region.Height);
+        scrollRowsNextAt=now+ScrollRowsPlanner.LaunchGap(scrollRowsAcc.Travel,scrollRowsReaderMs);
         scrollRowsAcc.Consume();
         scrollRowsFlight = ticket;
         scrollRowsBusy = true;
-        scrollRowsNextAt = now + ScrollRowsMinGapMs;
         Interlocked.Increment(ref scrollRowsActiveWorkers);
         Diag.Event("scroll_ocr_start", ("v", ticket.Version), ("id", ticket.Id), ("dir", direction),
             ("x", region.X), ("y", region.Y), ("w", region.Width), ("h", region.Height));
@@ -528,21 +601,58 @@ internal sealed partial class Live
         scrollRowsFlight=null;
         scrollRowsBusy=false;
         if (!ScrollRowsPlanner.TicketMatches(ticket, disposed, target, area, generation,
-                sourceSetting, targetSetting, effectiveSource, sourceLanguage, ocr.Checked, languageIssue) ||
+                sourceSetting, targetSetting, effectiveSource, sourceLanguage, ReadPictures, languageIssue) ||
             ticket.FrameSize.Width != f.W || ticket.FrameSize.Height != f.H)
         {
             if (!disposed) Diag.Event("scroll_ocr_drop", ("reason", "stale_frame"), ("v", ticket.Version));
             return;
         }
         if(closing||ticket.Direction!=scrollRowsDirection)return;
+        scrollRowsReaderMs=ticket.ReaderMs;
         if(ticket.Error!=null){
+            scrollRowsReaderMs=0;
             scrollRowsNextAt=Math.Max(scrollRowsNextAt,now+ScrollRowsFailureCooldownMs);
             return;
         }
         // Accept already re-tracks candidates against f. Do not search twice.
         int added=Accept(patches, ticket.Version, true, incoming:true);
+        if(ticket.EdgeRetry&&!ticket.EdgeRead&&added==0&&scrollRowsAcc.LastSeenAt<=ticket.StartedAt){
+            // A confirmed but unreadable word warrants a normal scan if the
+            // panel stopped. Respect the existing full OCR throttle.
+            ocrDirty=true;
+            scrollRowsFallbackAt=Math.Min(scrollRowsFallbackAt,now+35);
+        }
         Diag.Event("scroll_ocr_deliver", ("v", ticket.Version), ("n", added), ("rej", patches.Count-added),
             ("ms", clock.ElapsedMilliseconds - ticket.StartedAt), ("dir", ticket.Direction));
+    }
+
+    static bool RetryMissingWord(ScrollRowsTicket ticket,WindowsText reader,
+        List<(string Text,Rectangle Box)> read,List<(string Text,Rectangle Box)> nodes)
+    {
+        if(ticket.SourceCode!="en")return false;
+        var ink=ScrollRowsPlanner.MissingInk(ticket.Pixels,ticket.Direction,ticket.KnownEdge,read);
+        if(ink.IsEmpty||ScrollRowsPlanner.IsTruncatedAtCropEdge(ink,ticket.Crop,ticket.FrameSize))return false;
+        ticket.EdgeRetry=true;
+        try{
+            using var enlarged=new Bitmap(ink.Width*2+32,ink.Height*2+32,
+                System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+            using(var g=Graphics.FromImage(enlarged)){
+                g.Clear(Color.FromArgb(unchecked((int)0xff000000)|ticket.Pixels.At(1,ink.Top)));
+                g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.Bilinear;
+                g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                ticket.Pixels.WithReadOnlyBitmap(original=>
+                    g.DrawImage(original,new Rectangle(12,12,(ink.Width+4)*2,(ink.Height+4)*2),
+                        Rectangle.Inflate(ink,2,2),GraphicsUnit.Pixel));
+            }
+            var result=reader.ReadBilingual(enlarged)??reader.Read(enlarged);
+            if(result==null||result.Count!=1)return false;
+            var word=result[0];
+            if(!ScrollRowsPlanner.RetryCovers(word.Box,ink)||!SourceLanguage.AcceptsText(word.Text,"en")||
+                word.Text.Length is <3 or >32||!word.Text.All(char.IsAsciiLetter)||
+                !WindowsText.KnownUiWord(word.Text))return false;
+            nodes.Add((word.Text,ink));
+            return true;
+        }catch(Exception){return false;} // A retry never discards the original read.
     }
 
     void StartScrollRowsWorker(ScrollRowsTicket ticket)
@@ -587,6 +697,12 @@ internal sealed partial class Live
                             string joined = string.Join(" ", nodes.Select(x => x.Text));
                             if (SourceLanguage.LooksGarbled(joined)) { dropped += nodes.Count; nodes.Clear(); }
                         }
+                        // Do not hold a first result back for a speculative
+                        // retry, and do not double work on a saturated reader.
+                        if(ticket.KnownEdge>=0&&read.Count<=3&&
+                            !nodes.Exists(n=>ticket.Direction<0?n.Box.Top>=ticket.KnownEdge:n.Box.Bottom<=ticket.KnownEdge)&&
+                            (Diag.Ticks()-t0)*1000.0/Stopwatch.Frequency<32)
+                            ticket.EdgeRead=RetryMissingWord(ticket,text,read,nodes);
                         if (nodes.Count > 0)
                         {
                             var extracted = ExtractPatches(ticket.Pixels, nodes, false, source);
@@ -607,14 +723,21 @@ internal sealed partial class Live
                 finally
                 {
                     ticket.Error=error;
-                    ticket.Completed=patches;
+                    ticket.ReaderMs=Math.Max(1,(long)((Diag.Ticks()-t0)*1000.0/Stopwatch.Frequency));
                     Interlocked.Decrement(ref scrollRowsActiveWorkers);
+                    ticket.Completed=patches;
                 }
                 long ticks = Diag.Ticks() - t0;
                 Diag.Event("scroll_ocr", ("ms", ticks * 1000.0 / Stopwatch.Frequency), ("n", patches.Count),
                     ("read", readCount), ("drop", dropped), ("w", ticket.Crop.Width), ("h", ticket.Crop.Height),
-                    ("v", ticket.Version), ("dir", ticket.Direction), ("err", error ?? ""));
-                Post(()=>{if(ReferenceEquals(scrollRowsFlight,ticket))RequestTick();});
+                    ("v", ticket.Version), ("dir", ticket.Direction), ("err", error ?? ""),
+                    ("edge",ticket.EdgeRetry?1:0),("edgeRead",ticket.EdgeRead?1:0));
+                Post(()=>{
+                    if(!ReferenceEquals(scrollRowsFlight,ticket)||disposed||wakeQueued||!tick.Enabled)return;
+                    // Already on the UI thread. Revalidate against a fresh
+                    // capture without a second trip through the message queue.
+                    try{UpdateFrame();}catch(Exception e){Reset();Status("Сбой "+e.Message);}
+                });
             })
             { IsBackground = true, Priority = ThreadPriority.AboveNormal, Name = "LocalLensScrollOcr" };
             worker.Start();

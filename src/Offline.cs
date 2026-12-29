@@ -8,16 +8,19 @@ internal sealed class RouteWorker
     public string From = "", To = "";
     public Process? Process;
     public bool Responded;
+    public long LastUse;
 }
 
 internal sealed class Offline : IDisposable
 {
     const int ModelCacheLimit=512;
     const int WarmupModelCacheSize=8;
+    const long IdleReleaseMs=18000;
     static readonly TimeSpan ModelTimeout=TimeSpan.FromSeconds(40);
-    // On a paging machine killing a worker halfway through its initial
-    // model load only makes the next request start the same work again.
-    static readonly TimeSpan StartupTimeout=TimeSpan.FromSeconds(90);
+    // One deadline for the request, including delivery through the pipe.
+    // Refinement is optional and must give up before it becomes a stale job.
+    static readonly TimeSpan StartupTimeout=TimeSpan.FromSeconds(20);
+    static readonly TimeSpan ReviewTimeout=TimeSpan.FromSeconds(12);
 
     internal static readonly string PersonalGlossary=Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LocalLens","custom.tsv");
@@ -37,24 +40,38 @@ internal sealed class Offline : IDisposable
     readonly string cacheTag;
     string sourceCode="en",targetCode="ru";
     int disposed;
+    int active;
+    int ready;
     readonly object saveLock=new();
     int dirty;
     System.Threading.Timer? saveTimer;
 
     readonly bool careful;
-    public Offline(bool persistCache=true,bool careful=false){
+    static readonly string refinementRoot=Path.Combine(AppContext.BaseDirectory,"refiner");
+    static readonly string pythonRunner=Path.Combine(refinementRoot,"runtime","python.exe");
+    static int opusUnavailable;
+    internal static readonly bool HasOpus=Environment.GetEnvironmentVariable("LOCALLENS_OPUS")!="0"&&
+        File.Exists(pythonRunner)&&File.Exists(Path.Combine(refinementRoot,"worker.py"))&&
+        File.Exists(Path.Combine(refinementRoot,"opus-mt-en-ru-ctranslate2-int8","model.bin"));
+    internal static bool UseOpus=>HasOpus&&Volatile.Read(ref opusUnavailable)==0;
+    internal bool UsingOpus {get; private set;}
+    int answerRevision;
+    internal int AnswerRevision=>Volatile.Read(ref answerRevision);
+    public Offline(bool persistCache=true,bool careful=false,Offline? shareDictionary=null){
         this.careful=careful;
         if(careful)persistCache=false;
         this.persistCache=persistCache&&Environment.GetEnvironmentVariable("LOCAL_LENS_NO_CACHE")!="1";
         string root=AppContext.BaseDirectory;
-        lexicon=new Lexicon(new[]{
+        // Immutable after construction. A second model needs no duplicate
+        // copy of the bundled phrases or the current personal glossary.
+        lexicon=shareDictionary?.lexicon??new Lexicon(new[]{
             Path.Combine(root,"phrases.tsv"),
             Path.Combine(root,"game.tsv"),
             Path.Combine(root,"ui.tsv"),
             Path.Combine(root,"game-ui.tsv"),
             PersonalGlossary
         });
-        cacheTag=BuildCacheTag(Path.Combine(root,"engine"));
+        cacheTag=this.persistCache?BuildCacheTag(Path.Combine(root,"engine")):string.Empty;
         if(this.persistCache)LoadModelCache();
     }
 
@@ -63,13 +80,16 @@ internal sealed class Offline : IDisposable
 
     public void Configure(string from,string to){
         if(string.IsNullOrWhiteSpace(from)||string.IsNullOrWhiteSpace(to))return;
-        lock(pairLock){sourceCode=from;targetCode=to;}
+        lock(pairLock){sourceCode=from;targetCode=to;Interlocked.Increment(ref answerRevision);}
         // Never start a process on the UI thread. SendRoute starts any
         // missing worker when the first uncached line arrives.
     }
 
-    static bool SamePair((string From,string To) a,string from,string to)
+    internal static bool SamePair((string From,string To) a,string from,string to)
         => string.Equals(a.From,from,StringComparison.OrdinalIgnoreCase)&&string.Equals(a.To,to,StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IdleEligible(long idleMs,bool busy)=>!busy&&idleMs>=IdleReleaseMs;
+    internal bool Cold=>Volatile.Read(ref ready)==0;
 
     (string From,string To) Pair(){lock(pairLock)return(sourceCode,targetCode);}
 
@@ -181,7 +201,11 @@ internal sealed class Offline : IDisposable
         if(string.Equals(from,to,StringComparison.OrdinalIgnoreCase))return null;
         if(from=="en"&&to=="ru"){
             if(Russian(text))return null;
+            // A numbered noun (Train 8) must not use the isolated verb sense
+            // from stripping the number. Preserve an explicit personal phrase.
+            if(TinyAssist.Numbered(text) is string number)return lexicon.Exact(text)??number;
             if(lexicon.Translate(text) is string authoritative)return authoritative;
+            if(ScreenTerms.Combat(text) is string term)return term;
         }
         string pairKey=PairKey(from,to);
         return lexicon.TranslateUsing(text,key=>LookupModel(pairKey,key));
@@ -226,11 +250,17 @@ internal sealed class Offline : IDisposable
         var files=LanguagePacks.GetRouteFiles(from,to)??throw new InvalidOperationException("Языковой пакет не установлен: "+LanguagePacks.RouteLabel(from,to));
         var directory=Path.Combine(AppContext.BaseDirectory,"engine");
         var utf8=new UTF8Encoding(false);
-        var info=new ProcessStartInfo(Path.Combine(directory,"node.exe")){
-            WorkingDirectory=directory,UseShellExecute=false,CreateNoWindow=true,
+        UsingOpus=careful&&from=="en"&&to=="ru"&&UseOpus;
+        var info=new ProcessStartInfo(UsingOpus?pythonRunner:Path.Combine(directory,"node.exe")){
+            WorkingDirectory=UsingOpus?refinementRoot:directory,UseShellExecute=false,CreateNoWindow=true,
             RedirectStandardInput=true,RedirectStandardOutput=true,
             StandardOutputEncoding=utf8,StandardInputEncoding=utf8
         };
+        if(UsingOpus){
+            foreach(var arg in new[]{"-I","-B","-u",Path.Combine(refinementRoot,"worker.py")})info.ArgumentList.Add(arg);
+            info.Environment.Remove("PYTHONPATH");
+            info.Environment.Remove("PYTHONHOME");
+        }else{
         info.ArgumentList.Add("local.cjs");
         if(careful)info.ArgumentList.Add("--careful");
         info.ArgumentList.Add("--from");info.ArgumentList.Add(from);
@@ -238,128 +268,175 @@ internal sealed class Offline : IDisposable
         info.ArgumentList.Add("--dir");info.ArgumentList.Add(files.Directory);
         info.ArgumentList.Add("--files");info.ArgumentList.Add(files.FilesJson);
         info.Environment.Remove("NODE_OPTIONS");
-        var proc=Process.Start(info)??throw new InvalidOperationException("Bergamot");
+        }
+        Process proc;
+        try{proc=Process.Start(info)??throw new InvalidOperationException("Translation model");}
+        catch when(UsingOpus){
+            Interlocked.Exchange(ref opusUnavailable,1);
+            if(Volatile.Read(ref disposed)!=0||!MemoryPressure.AllowCareful)throw;
+            return StartRouteLocked(from,to);
+        }
         if(careful){try{proc.PriorityClass=ProcessPriorityClass.BelowNormal;}catch{}}
         if(existing==null){existing=new RouteWorker{From=from,To=to};workers[key]=existing;}
         existing.Process=proc;
         existing.Responded=false;
+        existing.LastUse=Environment.TickCount64;
+        Interlocked.Exchange(ref ready,0);
         return proc;
     }
 
-    public void Start(){
-        var (from,to)=Pair();
-        var chain=RouteChain(from,to);
-        lock(workerLock){
-            if(Volatile.Read(ref disposed)!=0)return;
-            foreach(var (f,t) in chain){
-                try{StartRouteLocked(f,t);}catch{/* pack missing: started lazily after download */}
+    public void Start()=>StartCore(null);
+
+    // Process-only demand start: reuses the route worker and never queues a
+    // synthetic translation or waits for model output.
+    internal bool StartFor(string from,string to)=>StartCore((from,to));
+
+    bool StartCore((string From,string To)? expected){
+        Interlocked.Increment(ref active);
+        try{
+            if(Volatile.Read(ref disposed)!=0)return false;
+            var pair=Pair();
+            if(expected is {} want&&!SamePair(want,pair.From,pair.To))return false;
+            var chain=RouteChain(pair.From,pair.To);
+            if(chain.Count!=1)return false;
+            lock(workerLock){
+                if(Volatile.Read(ref disposed)!=0)return false;
+                var current=Pair();
+                if(!SamePair(pair,current.From,current.To))return false;
+                bool started=false;
+                foreach(var (f,t) in chain){
+                    try{StartRouteLocked(f,t);started=true;}
+                    catch{/* pack missing: started lazily after download */}
+                }
+                return started;
             }
-        }
+        }finally{Interlocked.Decrement(ref active);}
     }
 
-    // Optional background warm-up: node initializes the model as soon as its
-    // worker starts; one tiny inference also pays any wasm first-use cost.
-    public void Warmup(){
-        try{
-            var (from,to)=Pair();
-            if(!CanTranslatePair(from,to))return;
-            string probe=from switch{
-                "en"=>"Localization startup probe",
-                "ru"=>"Пробный запуск системы",
-                "de"=>"Lokalisierung Starttest",
-                "fr"=>"Test de démarrage local",
-                "es"=>"Prueba de inicio local",
-                _=>"Hello"
-            };
-            Fill(new[]{probe},false).GetAwaiter().GetResult();
-        }catch{}
+
+    static async Task<string?> Exchange(Process current,string payload){
+        await current.StandardInput.WriteLineAsync(payload).ConfigureAwait(false);
+        return await current.StandardOutput.ReadLineAsync().ConfigureAwait(false);
     }
 
     async Task<string?[]> SendRoute(string from,string to,List<string> phrases){
-        Process current;
-        RouteWorker route;
-        TimeSpan readTimeout;
-        lock(workerLock){
-            if(Volatile.Read(ref disposed)!=0)return Array.Empty<string?>();
-            current=StartRouteLocked(from,to);
-            route=workers[from+">"+to];
-            readTimeout=route.Responded?ModelTimeout:StartupTimeout;
-        }
+        Interlocked.Increment(ref active);
         try{
-            string payload=JsonSerializer.Serialize(phrases);
-            await current.StandardInput.WriteLineAsync(payload).WaitAsync(ModelTimeout).ConfigureAwait(false);
-            string? line=await current.StandardOutput.ReadLineAsync().WaitAsync(readTimeout).ConfigureAwait(false)
-                 ??throw new IOException("Bergamot");
-            string?[]? translations;
-            try{translations=JsonSerializer.Deserialize<string?[]>(line);}
-            catch{translations=null;}
-            if(translations is null)throw new IOException("Bergamot: пустой ответ");
+            Process current;
+            RouteWorker route;
+            TimeSpan readTimeout;
+            long requestAt=Stopwatch.GetTimestamp();
+            bool cold;
             lock(workerLock){
-                if(ReferenceEquals(current,route.Process))route.Responded=true;
+                if(Volatile.Read(ref disposed)!=0)return Array.Empty<string?>();
+                current=StartRouteLocked(from,to);
+                route=workers[from+">"+to];
+                cold=!route.Responded;
+                readTimeout=cold?StartupTimeout:careful?ReviewTimeout:ModelTimeout;
+                route.LastUse=Environment.TickCount64;
             }
-            return translations;
-        }catch{
-            StopRoute(from,to,current);
-            throw;
-        }
+            try{
+                string payload=JsonSerializer.Serialize(phrases);
+                var remaining=readTimeout-Stopwatch.GetElapsedTime(requestAt);
+                if(remaining<=TimeSpan.Zero)throw new TimeoutException();
+                string? line=await Exchange(current,payload).WaitAsync(remaining).ConfigureAwait(false)
+                     ??throw new IOException("Bergamot");
+                string?[]? translations;
+                try{translations=JsonSerializer.Deserialize<string?[]>(line);}
+                catch{translations=null;}
+                if(translations is null)throw new IOException("Bergamot: пустой ответ");
+                lock(workerLock){
+                    if(ReferenceEquals(current,route.Process)){
+                        route.Responded=true;
+                        route.LastUse=Environment.TickCount64;
+                        Interlocked.Exchange(ref ready,1);
+                    }
+                }
+                if(cold&&Diag.Enabled)Diag.Event("model_start",("careful",careful),("opus",UsingOpus),
+                    ("ms",Stopwatch.GetElapsedTime(requestAt).TotalMilliseconds));
+                return translations;
+            }catch(Exception error){
+                StopRoute(from,to,current);
+                if(error is TimeoutException){
+                    Diag.Event("model_timeout",("careful",careful),("cold",cold),("opus",UsingOpus));
+                    // A timed-out refinement must not immediately launch a
+                    // second engine under the same memory pressure.
+                    if(UsingOpus&&Volatile.Read(ref disposed)==0)Interlocked.Exchange(ref opusUnavailable,1);
+                    throw;
+                }
+                if(UsingOpus&&Volatile.Read(ref disposed)==0){
+                    Interlocked.Exchange(ref opusUnavailable,1);
+                    Diag.Event("review_fallback",("model","bergamot"));
+                    if(MemoryPressure.AllowCareful)return await SendRoute(from,to,phrases).ConfigureAwait(false);
+                }
+                throw;
+            }
+        }finally{Interlocked.Decrement(ref active);}
     }
 
     public async Task Fill(string[] phrases,bool persist=true){
-        if(phrases is null||phrases.Length==0)return;
-        if(Volatile.Read(ref disposed)!=0)return;
-        var (from,to)=Pair();
-        if(string.Equals(from,to,StringComparison.OrdinalIgnoreCase))return;
-        string pairKey=PairKey(from,to);
-        var pending=new List<string>();
-        var canonical=new List<string>();
-        var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach(string phrase in phrases){
-            if(string.IsNullOrWhiteSpace(phrase))continue;
-            string key=Normalize(phrase);
-            if(key.Length==0||!seen.Add(key))continue;
-            if(Translate(phrase) is not null)continue;
-            pending.Add(phrase.Trim());canonical.Add(key);
-        }
-        if(pending.Count==0)return;
-        await fillGate.WaitAsync().ConfigureAwait(false);
+        Interlocked.Increment(ref active);
         try{
+            if(phrases is null||phrases.Length==0)return;
             if(Volatile.Read(ref disposed)!=0)return;
-            // Another Fill may have cached these while this one waited for the gate.
-            var keepText=new List<string>();var keepKey=new List<string>();
-            for(int i=0;i<pending.Count;i++){
-                if(Translate(pending[i]) is not null)continue;
-                keepText.Add(pending[i]);keepKey.Add(canonical[i]);
+            var (from,to)=Pair();
+            if(string.Equals(from,to,StringComparison.OrdinalIgnoreCase))return;
+            string pairKey=PairKey(from,to);
+            var pending=new List<string>();
+            var canonical=new List<string>();
+            var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach(string phrase in phrases){
+                if(string.IsNullOrWhiteSpace(phrase))continue;
+                string key=Normalize(phrase);
+                if(key.Length==0||!seen.Add(key))continue;
+                if(Translate(phrase) is not null)continue;
+                pending.Add(phrase.Trim());canonical.Add(key);
             }
-            pending=keepText;canonical=keepKey;
             if(pending.Count==0)return;
-            var chain=RouteChain(from,to);
-            if(chain.Count==0)return;
-            string?[] results;
-            if(chain.Count==1){
-                results=await SendRoute(chain[0].From,chain[0].To,pending).ConfigureAwait(false);
-            }else{
-                string?[] mid=await SendRoute(chain[0].From,chain[0].To,pending).ConfigureAwait(false);
-                var intermediate=new List<string>(pending.Count);
+            await fillGate.WaitAsync().ConfigureAwait(false);
+            try{
+                if(Volatile.Read(ref disposed)!=0)return;
+                // Another Fill may have cached these while this one waited for the gate.
+                var keepText=new List<string>();var keepKey=new List<string>();
                 for(int i=0;i<pending.Count;i++){
-                    string? m=i<mid.Length?mid[i]?.Trim():null;
-                    intermediate.Add(string.IsNullOrEmpty(m)?pending[i]:m);
+                    if(Translate(pending[i]) is not null)continue;
+                    keepText.Add(pending[i]);keepKey.Add(canonical[i]);
                 }
-                results=await SendRoute(chain[1].From,chain[1].To,intermediate).ConfigureAwait(false);
-            }
-            Diag.Event("fill_out",("n",pending.Count),("got",results.Length),("pair",pairKey),
-                ("ok",results.Length>0&&SourceLanguage.TargetLooksValid(to,results[0])));
-            if(Volatile.Read(ref disposed)!=0)return;
-            bool stored=false;
-            for(int i=0;i<pending.Count&&i<results.Length;i++){
-                string? result=results[i]?.Trim();
-                if(string.IsNullOrEmpty(result))continue;
-                if(result.Equals(pending[i],StringComparison.OrdinalIgnoreCase)||
-                   result.Equals(canonical[i],StringComparison.OrdinalIgnoreCase))continue;
-                if(!SourceLanguage.TargetLooksValid(to,result))continue;
-                if(persist){StoreModel(pairKey,canonical[i],result);stored=true;}
-            }
-            if(stored&&persist)ScheduleSave();
-        }finally{fillGate.Release();}
+                pending=keepText;canonical=keepKey;
+                if(pending.Count==0)return;
+                var chain=RouteChain(from,to);
+                if(chain.Count==0)return;
+                string?[] results;
+                if(chain.Count==1){
+                    results=await SendRoute(chain[0].From,chain[0].To,pending).ConfigureAwait(false);
+                }else{
+                    string?[] mid=await SendRoute(chain[0].From,chain[0].To,pending).ConfigureAwait(false);
+                    var intermediate=new List<string>(pending.Count);
+                    for(int i=0;i<pending.Count;i++){
+                        string? m=i<mid.Length?mid[i]?.Trim():null;
+                        intermediate.Add(string.IsNullOrEmpty(m)?pending[i]:m);
+                    }
+                    results=await SendRoute(chain[1].From,chain[1].To,intermediate).ConfigureAwait(false);
+                }
+                Diag.Event("fill_out",("n",pending.Count),("got",results.Length),("pair",pairKey),
+                    ("ok",results.Length>0&&SourceLanguage.TargetLooksValid(to,results[0])));
+                if(Volatile.Read(ref disposed)!=0)return;
+                TouchRoutes(chain);
+                bool stored=false;
+                for(int i=0;i<pending.Count&&i<results.Length;i++){
+                    string? result=results[i]?.Trim();
+                    if(string.IsNullOrEmpty(result))continue;
+                    if(result.Equals(pending[i],StringComparison.OrdinalIgnoreCase)||
+                       result.Equals(canonical[i],StringComparison.OrdinalIgnoreCase))continue;
+                    if(!SourceLanguage.TargetLooksValid(to,result))continue;
+                    if(persist){StoreModel(pairKey,canonical[i],result);stored=true;}
+                }
+                if(stored&&persist){
+                    Interlocked.Increment(ref answerRevision);
+                    ScheduleSave();
+                }
+            }finally{fillGate.Release();}
+        }finally{Interlocked.Decrement(ref active);}
     }
 
     void StoreModel(string pairKey,string canonicalKey,string translation){
@@ -377,6 +454,59 @@ internal sealed class Offline : IDisposable
         }
     }
 
+    void TouchRoutes(List<(string From,string To)> chain){
+        if(chain.Count==0)return;
+        long now=Environment.TickCount64;
+        lock(workerLock){
+            if(Volatile.Read(ref disposed)!=0)return;
+            foreach(var (from,to) in chain){
+                if(workers.TryGetValue(from+">"+to,out RouteWorker? w)&&w.Process is not null)
+                    w.LastUse=now;
+            }
+        }
+    }
+
+    // Called periodically from the UI thread. It never waits for a lock,
+    // never talks to a worker and never waits for an exiting process.
+    internal void TrimIdle(){
+        if(MemoryPressure.Low)TrimAt(Environment.TickCount64);
+    }
+
+    internal int TrimAt(long now){
+        int count=0;
+        bool busy=Volatile.Read(ref active)!=0;
+        if(busy)return 0;
+        if(!Monitor.TryEnter(workerLock))return 0;
+        try{
+            busy=Volatile.Read(ref active)!=0||Volatile.Read(ref disposed)!=0;
+            if(busy)return 0;
+            foreach(var w in workers.Values){
+                Process? proc=w.Process;
+                if(proc is null)continue;
+                if(!IdleEligible(now-w.LastUse,busy))continue;
+                // Keep ownership for a later retry if scheduling fails. New users
+                // cannot acquire this route until workerLock is released.
+                if(!TryReleaseInBackground(proc))continue;
+                count++;
+                w.Process=null;
+                w.Responded=false;
+                Interlocked.Exchange(ref ready,0);
+            }
+        }finally{Monitor.Exit(workerLock);}
+        return count;
+    }
+
+    static bool TryReleaseInBackground(Process target){
+        try{
+            if(ThreadPool.QueueUserWorkItem(static state=>KillProcess(state),target,false))return true;
+        }catch{}
+        try{
+            var thread=new Thread(static state=>KillProcess((Process)state!)){IsBackground=true};
+            thread.Start(target);
+            return true;
+        }catch{return false;}
+    }
+
     void StopRoute(string from,string to,Process? expected=null){
         Process? target=null;
         lock(workerLock){
@@ -384,8 +514,9 @@ internal sealed class Offline : IDisposable
             if(workers.TryGetValue(key,out RouteWorker? w)){
                 if(expected is not null&&!ReferenceEquals(w.Process,expected))return;
                 target=w.Process;w.Process=null;
-            }else if(expected is not null){target=expected;}
+            }else return;
         }
+        if(target is not null)Interlocked.Exchange(ref ready,0);
         KillProcess(target);
     }
 
@@ -408,6 +539,7 @@ internal sealed class Offline : IDisposable
 
     public void Dispose(){
         if(Interlocked.Exchange(ref disposed,1)!=0)return;
+        Interlocked.Exchange(ref ready,0);
         lock(modelLock)saveTimer?.Dispose();
         FlushCache();
         List<Process?> targets;

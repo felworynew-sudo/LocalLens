@@ -110,9 +110,9 @@ internal static class SecondReadTests
 
         var changed = SecondRead.SurveyMenu(frame, p, labels);
         require(!ReferenceEquals(changed, p), "SurveyMenu expands an aligned dark label family");
-        require(changed.FontHint == "Georgia" && !changed.Bold && changed.Layout.Anchor == 0 &&
+        require(changed.FontHint == p.FontHint && changed.Bold == p.Bold && changed.Layout.Anchor == 0 &&
                 changed.Layout.Above == 4 && changed.Layout.Below == 4,
-                "SurveyMenu applies tested serif and layout metadata");
+                "SurveyMenu preserves uncertain font metadata and applies surveyed layout");
         var bounds = changed.Layout.Bounds(changed.Box);
         require(bounds.Top == p.Box.Top - 4 && bounds.Bottom == p.Box.Bottom + 4 &&
                 bounds.Left < p.Box.Left - 20 && bounds.Right > p.Box.Right + 20 &&

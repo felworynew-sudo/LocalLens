@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -366,7 +366,9 @@ internal static class Setup
 
         for (int attempt = 0; attempt < 8 && workRoot == null; attempt++)
         {
-            string cand = Path.Combine(p.AppsRoot, ".LocalLens-work-" + Guid.NewGuid().ToString("N"));
+            // Keep the full random suffix, but leave room under MAX_PATH
+            // for the long library names in the local inference runtime.
+            string cand = Path.Combine(p.AppsRoot, ".ll-" + Guid.NewGuid().ToString("N"));
             FileAttributes a;
             bool ex;
             if (!TryGetAttributes(cand, out a, out ex)) return E_UNSAFE;
@@ -384,7 +386,7 @@ internal static class Setup
 
         if (workRoot == null) return E_INSTALL;
 
-        string payloadRoot = Path.Combine(workRoot, "payload");
+        string payloadRoot = Path.Combine(workRoot, "p");
         string helperStage = Path.Combine(workRoot, "helper", "LocalLensSetup.exe");
         try
         {
@@ -421,9 +423,9 @@ internal static class Setup
 
     static void ApplyInstall(Manifest m, Paths p, string exePath, string workRoot, Manifest prior, Txn tx)
     {
-        string payloadRoot = Path.Combine(workRoot, "payload");
+        string payloadRoot = Path.Combine(workRoot, "p");
         string helperStage = Path.Combine(workRoot, "helper", "LocalLensSetup.exe");
-        string backupDir = Path.Combine(workRoot, "backup");
+        string backupDir = Path.Combine(workRoot, "b");
         string newDir = Path.Combine(workRoot, "new");
         Directory.CreateDirectory(backupDir);
         Directory.CreateDirectory(newDir);
@@ -652,10 +654,10 @@ internal static class Setup
     {
         if (string.IsNullOrEmpty(workRoot)) return;
 
-        string payload = Path.Combine(workRoot, "payload");
+        string payload = Path.Combine(workRoot, "p");
         string helperDir = Path.Combine(workRoot, "helper");
         string newDir = Path.Combine(workRoot, "new");
-        string backup = Path.Combine(workRoot, "backup");
+        string backup = Path.Combine(workRoot, "b");
 
         if (m != null)
         {

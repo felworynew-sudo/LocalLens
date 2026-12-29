@@ -4,6 +4,8 @@
 
 // Global because importScripts is global.
 var Module = {};
+// Node only. Supplied by the trusted launcher's workerData, never by messages.
+var NODE_LOCAL_MODEL_FILES = null;
 
 /**
  * node.js compatibility: Fake GlobalWorkerScope that emulates being inside a
@@ -17,8 +19,11 @@ if (typeof self === 'undefined') {
         #port;
 
         constructor() {
-            const {parentPort} = require(/* webpackIgnore: true */ 'node:worker_threads');
+            const {parentPort, workerData} = require(/* webpackIgnore: true */ 'node:worker_threads');
             this.#port = parentPort;
+            NODE_LOCAL_MODEL_FILES = workerData && workerData.localModelFiles
+                ? workerData.localModelFiles
+                : null;
         }
 
         /**
@@ -186,6 +191,7 @@ class BergamotTranslatorWorker {
     async initialize(options) {
         this.options = options || {};
         this.models = new Map(); // Map<str,Promise<TranslationModel>>
+        this.localModelFiles = NODE_LOCAL_MODEL_FILES;
         this.module = await this.loadModule();
         this.service = await this.loadTranslationService();
     }
@@ -237,36 +243,38 @@ class BergamotTranslatorWorker {
      * and functions exported by bergamot-translator.
      * @return {Promise<BergamotTranslator>}
      */
-    loadModule() {
-        return new Promise(async (resolve, reject) => {
-            try {
-                const response = await self.fetch(new URL('./bergamot-translator-worker.wasm', self.location));
+    async loadModule() {
+        const url = new URL('./bergamot-translator-worker.wasm', self.location);
+        // Local Node workers can instantiate directly. The browser path
+        // still streams the response with its original fetch semantics.
+        const local = NODE_LOCAL_MODEL_FILES && url.protocol === 'file:';
+        let source = local ? require('node:fs').readFileSync(url) : await self.fetch(url);
 
-                Object.assign(Module, {
-                    instantiateWasm: (info, accept) => {
-                        try {
-                            WebAssembly.instantiateStreaming(response, {
-                                ...info,
-                                'wasm_gemm': this.options.useNativeIntGemm
-                                    ? this.linkNativeIntGemm(info)
-                                    : this.linkFallbackIntGemm(info)
-                            }).then(({instance}) => accept(instance)).catch(reject);
-                        } catch (err) {
-                            reject(err);
-                        }
-                        return {};
-                    },
-                    onRuntimeInitialized: () => {
-                        resolve(Module);
+        return new Promise((resolve, reject) => {
+            Object.assign(Module, {
+                instantiateWasm: (info, accept) => {
+                    try {
+                        const instantiate = local ? WebAssembly.instantiate : WebAssembly.instantiateStreaming;
+                        instantiate(source, {
+                            ...info,
+                            'wasm_gemm': this.options.useNativeIntGemm
+                                ? this.linkNativeIntGemm(info)
+                                : this.linkFallbackIntGemm(info)
+                        }).then(({instance}) => accept(instance)).catch(reject);
+                        source = null;
+                    } catch (err) {
+                        reject(err);
                     }
-                });
+                    return {};
+                },
+                onRuntimeInitialized: () => {
+                    resolve(Module);
+                }
+            });
 
-                // Emscripten glue code. Webpack et al. should not mangle the `Module` property name!
-                self.Module = Module;
-                self.importScripts('bergamot-translator-worker.js');
-            } catch (err) {
-                reject(err);
-            }
+            // Emscripten glue code. Webpack et al. should not mangle the `Module` property name!
+            self.Module = Module;
+            self.importScripts('bergamot-translator-worker.js');
         });
     }
 
@@ -306,19 +314,47 @@ class BergamotTranslatorWorker {
      *   }
      * }} buffers
      */ 
-    loadTranslationModel({from, to}, buffers) {
+    loadTranslationModel({from, to}, buffers = {}) {
+        // Node local files are fixed in workerData and used only for this
+        // initial load. Browser/extension callers still pass ArrayBuffers.
+        const localModelFiles = this.localModelFiles;
+        this.localModelFiles = null;
+        const useLocalFiles = !!localModelFiles
+            && buffers.model === undefined
+            && buffers.shortlist === undefined
+            && buffers.vocabs === undefined;
+
+        if (useLocalFiles) {
+            if (typeof localModelFiles.model !== 'string'
+                || typeof localModelFiles.shortlist !== 'string'
+                || !Array.isArray(localModelFiles.vocabs)
+                || (localModelFiles.qualityModel !== undefined
+                    && typeof localModelFiles.qualityModel !== 'string')) {
+                throw new TypeError('Invalid local model file configuration');
+            }
+        } else if (buffers.model === undefined
+            || buffers.shortlist === undefined
+            || !Array.isArray(buffers.vocabs)) {
+            throw new TypeError('Missing translation model buffers');
+        }
+
+        const sources = useLocalFiles ? localModelFiles : buffers;
+        const loadMemory = useLocalFiles
+            ? (file, alignmentSize) => this.#prepareAlignedMemoryFromFile(file, alignmentSize)
+            : (buffer, alignmentSize) => this.prepareAlignedMemoryFromBuffer(buffer, alignmentSize);
+
         // This because service_bindings.cpp:prepareVocabsSmartMemories :(
-        const uniqueVocabs = buffers.vocabs.filter((vocab, index, vocabs) => {
+        const uniqueVocabs = sources.vocabs.filter((vocab, index, vocabs) => {
             return !vocabs.slice(0, index).includes(vocab);
         });
 
         const [modelMemory, shortlistMemory, qualityModel, ...vocabMemory] = [
-            this.prepareAlignedMemoryFromBuffer(buffers.model, 256),
-            this.prepareAlignedMemoryFromBuffer(buffers.shortlist, 64),
-            buffers.qualityModel // optional quality model
-                ? this.prepareAlignedMemoryFromBuffer(buffers.qualityModel, 64)
+            loadMemory(sources.model, 256),
+            loadMemory(sources.shortlist, 64),
+            sources.qualityModel // optional quality model
+                ? loadMemory(sources.qualityModel, 64)
                 : null,
-            ...uniqueVocabs.map(vocab => this.prepareAlignedMemoryFromBuffer(vocab, 64))
+            ...uniqueVocabs.map(vocab => loadMemory(vocab, 64))
         ];
 
         const vocabs = new this.module.AlignedMemoryList();
@@ -352,6 +388,12 @@ class BergamotTranslatorWorker {
             max-length-factor: 2.0
         `));
 
+        // The local UI sends at most two lines in foreground batches.
+        // Bound the decoder workspace and split larger inputs inside Marian.
+        if (useLocalFiles && from === 'en' && to === 'ru') {
+            modelConfig.workspace = 48;
+            modelConfig['mini-batch-words'] = 256;
+        }
         const key = JSON.stringify({from,to});
         this.models.set(key, new this.module.TranslationModel(YAML.stringify(modelConfig), modelMemory, shortlistMemory, vocabs, qualityModel));
     }
@@ -385,6 +427,39 @@ class BergamotTranslatorWorker {
         const memory = new this.module.AlignedMemory(bytes.byteLength, alignmentSize);
         memory.getByteArrayView().set(bytes);
         return memory;
+    }
+
+    /**
+     * Internal Node-only function. Reads a trusted local model file directly
+     * into an aligned WASM memory buffer without an intermediate host copy.
+     * @param {string} filePath
+     * @param {number} alignmentSize
+     * @return {BergamotTranslator.AlignedMemory}
+     */
+    #prepareAlignedMemoryFromFile(filePath, alignmentSize) {
+        const {openSync, fstatSync, readSync, closeSync} = require(/* webpackIgnore: true */ 'node:fs');
+        const fd = openSync(filePath, 'r');
+        try {
+            const size = fstatSync(fd).size;
+            if (!Number.isSafeInteger(size) || size <= 0 || size > 0x7fffffff)
+                throw new Error('Invalid local model size');
+            const memory = new this.module.AlignedMemory(size, alignmentSize);
+            // No allocations or WASM calls after taking this view: growing
+            // WASM memory would detach it before the last read completes.
+            const view = memory.getByteArrayView();
+            let offset = 0;
+            while (offset < size) {
+                const bytesRead = readSync(fd, view, offset, size - offset, offset);
+                if (bytesRead === 0)
+                    break;
+                offset += bytesRead;
+            }
+            if (offset !== size)
+                throw new Error(`Unexpected end of file while reading ${filePath}`);
+            return memory;
+        } finally {
+            closeSync(fd);
+        }
     }
 
     /**
@@ -443,10 +518,16 @@ class BergamotTranslatorWorker {
  * }}
  */
 function cloneError(error) {
+    if (error instanceof Error) {
+        return {
+            name: error.name,
+            message: error.message,
+            stack: error.stack
+        };
+    }
     return {
-        name: error.name,
-        message: error.message,
-        stack: error.stack
+        name: 'Error',
+        message: String(error)
     };
 }
 

@@ -818,3 +818,228 @@ Defeat conditions	Условия поражения
 Tutorials	Обучение
 User interface	Интерфейс
 Advanced settings	Дополнительные настройки
+Audio Cues	Звуковые сигналы
+Testing	Тесты
+Remote	Удалённый доступ
+Notebook	Блокнот
+Notebooks	Блокноты
+Timeline	Хронология
+Comments	Комментарии
+Always Show Actions	Всегда показывать действия
+Always Show Repositories	Всегда показывать репозитории
+Auto Reveal	Автооткрытие
+Count Badge	Счётчик
+Default View Mode	Режим просмотра
+Diff Editor	Сравнение
+Word wrap column	Ширина переноса
+Controls how lines should wrap.	Как переносить строки.
+Controls auto save of editors that have unsaved changes.	Как автоматически сохранять изменения в редакторах.
+PowerToys settings	Настройки PowerToys
+Awake	Не засыпать
+Enable Awake	Не давать компьютеру засыпать
+Learn more about Awake	Подробнее о режиме бодрствования
+Run commands	Запуск команд
+Search installed apps	Поиск приложений
+Search applications	Поиск приложений
+Switch between open windows	Переключение между окнами
+Window Walker	Переключатель окон
+Search the web	Поиск в интернете
+Search files	Поиск файлов
+Search extensions	Поиск расширений
+Search for updates	Проверить обновления
+Install Command Palette extensions	Установить расширения палитры команд
+Advanced paste	Расширенная вставка
+Paste as plain text	Вставить как текст
+Paste as markdown	Вставить как Markdown
+Paste as JSON	Вставить как JSON
+Clipboard history	Журнал буфера обмена
+Environment variables	Переменные среды
+Applied variables	Применённые переменные
+New profile	Новый профиль
+Default values	По умолчанию
+Add variable	Добавить переменную
+System variables	Системные переменные
+Variable name	Имя переменной
+Variable value	Значение переменной
+User variables	Переменные пользователя
+Image resizer	Изменение размера
+Screen ruler	Линейка
+Always on top	Поверх окон
+Color picker	Палитра
+Keyboard manager	Диспетчер клавиатуры
+Mouse utilities	Утилиты мыши
+Text extractor	Извлечение текста
+Text formatting	Формат текста
+Plain text	Обычный текст
+Shortcut guide	Подсказки по клавишам
+Activation shortcut	Клавиши активации
+Remap a key	Переназначить клавишу
+Remap a shortcut	Изменить сочетание клавиш
+Preview pane	Область просмотра
+Save settings	Сохранить настройки
+General settings	Общие настройки
+Default settings	Настройки по умолчанию
+New repository	Новый репозиторий
+Create repository	Создать репозиторий
+Add repository	Добавить репозиторий
+Clone repository	Клонировать репозиторий
+Current repository	Текущий репозиторий
+Current branch	Текущая ветка
+New branch	Новая ветка
+Create branch	Создать ветку
+Fetch origin	Получить изменения
+Push origin	Отправить изменения
+Changes	Изменения
+Developer mode	Режим разработчика
+Install updates	Установить обновления
+Load scenario	Загрузить сценарий
+Play game	Играть
+Game options	Параметры игры
+World generation	Создание мира
+Load map	Загрузить карту
+Map size	Размер карты
+Start date	Дата начала
+Game speed	Скорость игры
+Sound settings	Настройки звука
+Map settings	Параметры карты
+Return to game	Продолжить
+Player name	Имя игрока
+Save and quit	Сохранить и выйти
+Bluetooth and devices	Bluetooth и устройства
+Network and Internet	Сеть и Интернет
+Privacy and security	Конфиденциальность и защита
+Windows Update	Центр обновления Windows
+Open settings	Открыть параметры
+Keyboard settings	Параметры клавиатуры
+Mouse settings	Параметры мыши
+Startup apps	Автозагрузка
+Default apps	Приложения по умолчанию
+Installed apps	Установленные приложения
+Default variables	Переменные по умолчанию
+Edit variable	Изменить переменную
+New variable	Новая переменная
+Edit profile	Изменить профиль
+Delete profile	Удалить профиль
+PowerToys profile	Профиль PowerToys
+Profiles	Профили
+Small	Малый
+Large	Большой
+Resize	Изм. размер
+Make pictures smaller but not larger	Только уменьшать изображения
+Ignore the orientation of pictures	Игнорировать ориентацию изображений
+Resize the original pictures (don't create copies)	Изменить размер оригиналов без создания копий
+Remove metadata that doesn't affect rendering	Удалить метаданные, не влияющие на вид
+Enable Keyboard Manager	Включить диспетчер клавиатуры
+Learn more about Keyboard Manager	Подробнее о диспетчере клавиатуры
+Keys	Клавиши
+Shortcuts	Сочетания клавиш
+Use regular expressions	Регулярные выражения
+Match all occurrences	Все совпадения
+Match whole word	Слово целиком
+Match case	Учитывать регистр
+Case sensitive	С учётом регистра
+Case insensitive	Без учёта регистра
+Search for	Найти
+Replace with	Заменить на
+Replace all	Заменить всё
+Find previous	Найти ранее
+Select none	Снять выделение
+Copy as path	Копировать как путь
+Open file location	Открыть расположение файла
+Close tab	Закрыть вкладку
+File name extensions	Расширения имён файлов
+Hidden items	Скрытые элементы
+Filename only	Только имя файла
+Extension only	Только расширение
+Include files	Включить файлы
+Include folders	Включить папки
+Include subfolders	Включить подпапки
+Open Action Center	Открыть центр уведомлений
+Display and hide the desktop	Показать или скрыть рабочий стол
+Open File Explorer	Открыть Проводник
+Open Xbox Game Bar	Открыть Xbox Game Bar
+Open voice typing	Открыть голосовой ввод
+Open the Cast quick action	Открыть трансляцию
+Lock your PC or switch accounts	Заблокировать ПК или сменить пользователя
+Minimize all windows	Свернуть все окна
+Open Run dialog box	Открыть окно «Выполнить»
+Open Search	Открыть поиск
+Open Accessibility settings	Открыть специальные возможности
+Open Quick Link menu	Открыть меню быстрых ссылок
+Open Clipboard history	Открыть журнал буфера обмена
+Temporarily peek at the desktop	Показать рабочий стол на миг
+Open emoji panel	Открыть панель эмодзи
+Open task view	Открыть представление задач
+Capture a screenshot	Сделать снимок экрана
+Open Narrator	Запустить экранный диктор
+Zoom using Magnifier	Увеличить экранной лупой
+Add a virtual desktop	Добавить рабочий стол
+Switch between virtual desktops	Сменить рабочий стол
+Snap left	Закрепить слева
+Snap right	Закрепить справа
+Show All Panels	Показать все панели
+Hide All Panels	Скрыть все панели
+Show Property Panel	Показать свойства
+Hide Property Panel	Скрыть свойства
+Show Animation Panel	Показать панель анимации
+Hide Animation Panel	Скрыть панель анимации
+Show Details	Показать сведения
+Hide Details	Скрыть сведения
+Camera View	Вид камеры
+Reset Camera	Сброс камеры
+Shading	Затенение
+Units	Единицы
+Show Grid	Показать сетку
+Hide Grid	Скрыть сетку
+Screen Mode	Режим экрана
+Model Viewer	Просмотр модели
+Mixed Reality	Смешанная реальность
+Standard Screen Mode	Обычный режим
+Full Screen Mode	Полноэкранный режим
+Full Screen Mode with Panels	На весь экран с панелями
+Exclusive Full Screen Mode	Монопольный полный экран
+Map owners	Владельцы
+Loading / Unloading	Погрузка и выгрузка
+Filename + extension	Имя и расширение
+Village	Деревня
+Castle	Замок
+Town	Городок
+City	Город
+Camp	Лагерь
+Outpost	Форпост
+Stronghold	Крепость
+Fortress	Крепость
+Forest	Лес
+Bridge	Мост
+Harbor	Порт
+Harbour	Порт
+River	Река
+Lake	Озеро
+Cave	Пещера
+Dungeon	Подземелье
+Ruins	Руины
+Tower	Башня
+Workshop	Мастерская
+Waypoints	Метки
+Spawn point	Точка появления
+Bus stop	Автобусная остановка
+Train station	Ж/д станция
+Railway station	Ж/д станция
+Town hall	Ратуша
+City hall	Мэрия
+Extras	Ещё
+Encyclopedia	Энциклопедия
+Entrance	Вход
+General Store	Лавка
+Magic Shop	Лавка магии
+Alchemy Shop	Лавка алхимика
+Black Market	Чёрный рынок
+The Black Market	Чёрный рынок
+Weapon Shop	Оружейная лавка
+Weapon Smith	Оружейник
+Armoury	Арсенал
+Dungeon entrance	Вход в подземелье
+Dungeon exit	Выход из подземелья
+Town square	Городская площадь
+Connect to a forum account	Подключить учётную запись форума
+Connect to an OpenRA forum account	Подключить учётную запись OpenRA

@@ -10,14 +10,15 @@
   <PlatformTarget>x64</PlatformTarget>
   <PathMap>$(MSBuildProjectDirectory)=/_/LocalLens</PathMap>
   <NoWarn>$(NoWarn);WFO1000</NoWarn>
+  <PublishReadyToRun Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(Configuration)' == 'Release'">true</PublishReadyToRun>
  </PropertyGroup>
  <ItemGroup>
+  <!-- Compile our hot paths ahead of time, without republishing the large WinRT projections. -->
+  <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll;WinRT.Runtime.dll;Tesseract.dll" />
   <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" /> <PackageReference Include="Tesseract" Version="5.2.0"/>
-  <None Update="*.tsv;engine/**;tessdata/**" CopyToOutputDirectory="PreserveNewest"/>
-  <None Update="assets\Vetor.ttf" Link="Vetor.ttf" CopyToOutputDirectory="PreserveNewest"/>
+  <None Update="*.tsv;engine/**;tessdata/**;tiny/**" CopyToOutputDirectory="PreserveNewest"/>
+  <None Update="refiner/**" CopyToOutputDirectory="PreserveNewest"/>
+  <None Update="QualityWorker.py" Link="refiner/worker.py" CopyToOutputDirectory="PreserveNewest"/>
   <None Update="native\LocalLensComposition.dll" Link="LocalLensComposition.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
  </ItemGroup>
 </Project>
-
-
-

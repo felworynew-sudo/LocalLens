@@ -6,3 +6,5 @@
 *.js -text
 *.cjs -text
 *.json -text
+*.py text eol=lf
+*.sha256 text eol=lf

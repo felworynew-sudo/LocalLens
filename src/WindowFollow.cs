@@ -18,7 +18,7 @@ internal sealed class WindowFollow : IDisposable
         callback=(id,ev,h,obj,child,tid,time)=>{
             if(id!=hook||h!=target||obj!=0||child!=0)return;
             try { moved(h); }
-            catch(ObjectDisposedException) { }
+            catch(InvalidOperationException) { /* closed HWND or MoveOnly failure, retry on the next frame */ }
             catch(System.ComponentModel.Win32Exception) { /* retry on frame */ }
         };
     }

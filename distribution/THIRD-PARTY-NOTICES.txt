@@ -61,3 +61,15 @@ https://github.com/DanBloomberg/leptonica
 
 Windows components, Segoe UI and the optional Microsoft Visual C++ runtime
 are supplied separately by Windows or by Microsoft.
+
+5. Small English text recognition
+
+PaddlePaddle en_PP-OCRv5_mobile_rec_onnx, Apache License 2.0.
+https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec_onnx
+See app/tiny/LICENSE.txt and app/tiny/README.txt for the license,
+model digest and origin of the extracted decoding alphabet.
+
+6. Optional local English to Russian refinement
+
+See notices/Refiner-NOTICES.txt for the OPUS-MT model, Python,
+CTranslate2, SentencePiece and supporting runtime components.

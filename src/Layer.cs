@@ -24,7 +24,12 @@ internal sealed class Layer : Form
     [DllImport("user32.dll",EntryPoint="SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr hwnd,int index,IntPtr value);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hwnd,int cmd);
     [DllImport("user32.dll")] internal static extern bool IsWindowVisible(IntPtr hwnd);
-    internal void Dismiss()=>ShowWindow(Handle,SW_HIDE);
+    readonly SurfaceThread? driver;
+    internal nint Surface=>driver?.Handle??Handle;
+    internal void FollowWindow(nint hwnd)=>driver?.Bind(hwnd);
+    internal bool SameDimensions(Size size)=>GetWindowRect(Handle,out var r)&&
+        size.Width==r.Right-r.Left&&size.Height==r.Bottom-r.Top;
+    internal void Dismiss()=>ShowWindow(Surface,SW_HIDE);
     [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr wnd,uint flags);
     [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd,out NativeRect r);
@@ -55,7 +60,7 @@ internal sealed class Layer : Form
     public event Action? Toggle;
     public bool Registered {get;}
     public bool CaptureExcluded {get;}
-    public Layer(bool registerShortcut=true)
+    public Layer(bool registerShortcut=true,bool separate=false,SurfaceThread? pending=null)
     {
         anchor=new AnchorWindow();
         // Do NOT set TopMost here: a topmost HWND created during the constructor
@@ -65,6 +70,8 @@ internal sealed class Layer : Form
         StartPosition=FormStartPosition.Manual; AutoScaleMode=AutoScaleMode.None;
         Registered=registerShortcut&&RegisterHotKey(Handle,1,0x4007,(uint)Keys.T);
         CaptureExcluded=SetWindowDisplayAffinity(Handle,0x11);
+        if(separate&&CaptureExcluded){driver=SurfaceThread.Create(pending);Scene.Owner=driver;}
+        else pending?.Dispose();
     }
     protected override void OnHandleCreated(EventArgs e)
     {
@@ -85,6 +92,7 @@ internal sealed class Layer : Form
     {
         if(disposing)Scene.Dispose();
         ReleaseSurface();
+        if(disposing)driver?.Dispose();
         if(IsHandleCreated && Registered)UnregisterHotKey(Handle,1);
         base.Dispose(disposing);
         if(disposing)anchor?.Release();
@@ -142,7 +150,7 @@ internal sealed class Layer : Form
     {
         Point src=default;
         var blend=new Blend{Alpha=255,Mode=1};
-        if(!UpdateLayeredWindow(Handle,IntPtr.Zero,ref origin,ref size,dc,ref src,0,ref blend,2))
+        if(!UpdateLayeredWindow(Surface,IntPtr.Zero,ref origin,ref size,dc,ref src,0,ref blend,2))
             throw new InvalidOperationException("Ошибка вывода слоя");
         uploadedSize=size;
     }
@@ -195,9 +203,9 @@ internal sealed class Layer : Form
     void Reveal()
     {
         // First show is non-activating; only a hidden-to-visible reveal reasserts topmost.
-        bool reveal=!presented||!IsWindowVisible(Handle);
-        if(!presented){ShowWindow(Handle,SW_SHOWNOACTIVATE);presented=true;}
-        if(reveal)SetWindowPos(Handle,(IntPtr)HWND_TOPMOST,0,0,0,0,
+        bool reveal=!presented||!IsWindowVisible(Surface);
+        if(!presented){ShowWindow(Surface,SW_SHOWNOACTIVATE);presented=true;}
+        if(reveal)SetWindowPos(Surface,(IntPtr)HWND_TOPMOST,0,0,0,0,
             SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_SHOWWINDOW);
     }
     public void Present(Bitmap image,Point origin)
@@ -219,7 +227,7 @@ internal sealed class Layer : Form
     // GPU visuals use a separate retained tree above its empty background.
     internal bool CommitScene(Size size,Point origin,Color veil)
     {
-        bool hidden=!IsWindowVisible(Handle);
+        bool hidden=!IsWindowVisible(Surface);
         bool handoff=(!Scene.Active||uploadedSize!=size)&&!hidden;
         if(hidden||handoff){
             var surface=Canvas(size);
@@ -236,9 +244,9 @@ internal sealed class Layer : Form
     }
     public void MoveOnly(Point origin)
     {
-        if(!IsHandleCreated||!IsWindowVisible(Handle))return;
-        if(GetWindowRect(Handle,out var current)&&current.Left==origin.X&&current.Top==origin.Y)return;
-        if(!SetWindowPos(Handle,IntPtr.Zero,origin.X,origin.Y,0,0,
+        if(!IsHandleCreated||!IsWindowVisible(Surface))return;
+        if(GetWindowRect(Surface,out var current)&&current.Left==origin.X&&current.Top==origin.Y)return;
+        if(!SetWindowPos(Surface,IntPtr.Zero,origin.X,origin.Y,0,0,
             SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOZORDER))
             throw new InvalidOperationException("Ошибка перемещения слоя");
     }

@@ -7,14 +7,20 @@ internal sealed partial class Live
     readonly WindowsText reviewReader=new();
     readonly Queue<ReviewItem> reviewQueue=new();
     readonly Queue<ReviewAnswer> reviewAnswers=new();
-    sealed record ReviewItem(Entry Line, LabelPatch Patch, Point Delta, bool Corrected);
+    sealed record ReviewItem(Entry Line, LabelPatch Patch, Point Delta, bool Corrected){
+        internal long MovementStamp { get; }=Line.LastMovedAt;
+        internal ParagraphWork? Context { get; init; }
+        internal string Input=>Context?.Block.Source??Patch.Text;
+    }
     sealed record ReviewAnswer(ReviewItem Item,string Text);
     sealed record PreviousTile(LabelPatch Patch,string Text,Point Delta,long Started);
     sealed record SecondResult(long Epoch,List<LabelPatch> Patches);
     List<(string Text, Rectangle Box)>? firstRead;
     SecondResult? pendingReview;
-    long qualityEpoch, reviewAfter, reviewCooldown, firstSignature, lastQualityUse;
-    bool readingAgain,reviewTranslation,reviewedFrame,reviewOnSettle;
+    long qualityEpoch, reviewAfter, reviewCooldown, lastQualityUse, modelRetryAt, nextReviewPlan, tinyAfter;
+    int lastReadingHash;
+    long lastReadTime,nextCheapPlan,lastSparseSignature;
+    bool readingAgain,reviewTranslation,reviewedFrame,reviewOnSettle,plateHint;
     long qualityPollAt;
     Offline? carefulEngine;
     static readonly bool allowReview=Environment.GetEnvironmentVariable("LOCALLENS_REFINE")!="0";
@@ -23,11 +29,13 @@ internal sealed partial class Live
         Interlocked.Increment(ref qualityEpoch);
         reviewAfter=now+320;
         firstRead=null;
+        nextReviewPlan=nextCheapPlan=0;
+        lastReadTime=0;
         pendingReview=null;
         reviewedFrame=false;
         reviewQueue.Clear();
         reviewAnswers.Clear();
-        if(release){reviewCooldown=0;ReleaseCareful();}
+        if(release){reviewOnSettle=false;reviewCooldown=tinyAfter=0;modelRetryAt=0;ReleaseCareful();}
     }
 
     void ReleaseCareful(){
@@ -36,12 +44,43 @@ internal sealed partial class Live
         if(old!=null)ThreadPool.QueueUserWorkItem(_=>old.Dispose());
     }
 
+    // A ticker, animated scene or video may change Frame.Signature on every frame.
+    // Only actual displacement invalidates the whole batch. A changed label is
+    // invalidated by its own visibility, origin, motion stamp and pixel check.
+    void ObserveMotion(long now,bool moving){
+        if(moving){
+            if(!reviewOnSettle)CancelReview(now);
+            reviewOnSettle=true;
+            reviewAfter=now+320;
+        }else if(reviewOnSettle){
+            reviewOnSettle=false;
+            reviewAfter=now+235;
+            ocrDirty=true;
+            reviewCooldown=Math.Min(reviewCooldown,now+420);
+        }
+    }
+
     void RememberRead(ScanResult result){
-        if(!allowReview||result.Request.Raw==null||result.Request.Signature!=signature||
-           result.Issue!=null||result.Error!=null||reviewedFrame)return;
+        if(!allowReview||result.Request.Raw is not {} raw||reviewOnSettle||
+           result.Issue!=null||result.Error!=null)return;
         if(sourceSetting is not ("en" or "auto")||targetSetting!="ru")return;
-        firstRead=result.Request.Raw;
-        firstSignature=signature;
+        var hash=new HashCode();
+        foreach(var (text,box) in raw){
+            if(string.IsNullOrWhiteSpace(text)||text.Length<3)continue;
+            hash.Add(text,StringComparer.OrdinalIgnoreCase);
+            hash.Add(box.X/8);hash.Add(box.Y/8);
+        }
+        int key=hash.ToHashCode();
+        long now=clock.ElapsedMilliseconds;
+        // A sparse/empty first read can have the same key on two different menus.
+        bool sparse=raw.Count<5&&active.Count==0;
+        bool probeSparse=sparse&&(result.Request.Signature!=lastSparseSignature||now-lastReadTime>=30000);
+        if(sparse)lastSparseSignature=result.Request.Signature;
+        if(key==lastReadingHash&&reviewedFrame&&!probeSparse)return;
+        lastReadingHash=key;
+        firstRead=raw;
+        plateHint=result.Request.PlateHint;
+        reviewedFrame=false;
     }
 
     void CheckQuality(Frame f,long now,bool moving){
@@ -49,64 +88,118 @@ internal sealed partial class Live
         qualityPollAt=now+120;
         if(carefulEngine!=null&&((!reviewTranslation&&now-lastQualityUse>12000)||MemoryPressure.DropCareful))
             ReleaseCareful();
-        if(!allowReview||moving||closing||captureInMotion||now<reviewAfter||
+        // A map sign outside the viewport is not a failed first read.
+        // Wait for the pan to settle before creating a second OCR bitmap.
+        // Animated scenery is not a request for another OCR or model.
+        // Keep the most recent read for refinement once the camera settles.
+        if(BetweenPlates(now)||gameSurface&&now<busySceneUntil&&now-sceneChangedAt<250)return;
+        bool rescue=active.Count==0&&firstRead is {Count:<=4}&&now>=reviewAfter-170;
+        if(!allowReview||moving||closing||captureInMotion||now<reviewAfter&&!rescue||
            sourceSetting is not ("auto" or "en")||targetSetting!="ru"||!tick.Enabled)return;
-        if(!ocr.Checked)reviewedFrame=true;
+        RememberMenu(f,now);
+        if(!ReadPictures)reviewedFrame=true;
         if((pendingReview!=null||reviewAnswers.Count!=0)&&(!CurrentOrigin(out var origin)||origin!=area.Location))return;
         // Deliver only inside UpdateFrame, after the current pixels have been checked.
         if(pendingReview is {} result){
             pendingReview=null;
-            if(ocr.Checked&&result.Epoch==qualityEpoch)MergeReview(f,result.Patches,now);
+            if(ReadPictures&&result.Epoch==qualityEpoch)MergeReview(f,result.Patches,now);
         }
         for(int count=0;count<3&&reviewAnswers.TryDequeue(out var a);count++)
             CommitReview(a,f,now);
+        if(visibleDirty)RequestTick();
         bool firstVisible=active.Any(e=>!e.Hidden&&e.Painted);
         bool waiting=translating||active.Exists(e=>!e.Hidden&&e.Translation==null&&e.Attempts==0);
-        if(ocr.Checked&&!reviewedFrame&&!readingAgain&&!ocrState.Running&&firstSignature==signature&&
-            firstRead is {} raw&&now>=reviewCooldown&&(!waiting||firstVisible)&&
-            (long)f.W*f.H<=9000000&&!MemoryPressure.Low){
+        bool hinted=plateHint&&firstRead!=null;
+        bool smallProbe=rescue&&now>=tinyAfter&&f.W<=560&&f.H<=460&&MemoryPressure.AllowSparseRead;
+        bool plateProbe=(rescue||hinted)&&f.W>=560&&f.H>=300&&(long)f.W*f.H<=1000000&&now>=tinyAfter;
+        if(ReadPictures&&!reviewedFrame&&!readingAgain&&
+            firstRead is {} raw&&now>=reviewCooldown&&(!waiting||firstVisible||hinted)&&(!hinted||plateProbe)&&
+            (long)f.W*f.H<=9000000&&(smallProbe||plateProbe||!MemoryPressure.Low||
+                rescue&&(long)f.W*f.H<=2304000&&MemoryPressure.AllowSparseRead)){
             reviewedFrame=true;
+            lastReadTime=now;
             firstRead=null;
-            if(AllowSecondRead(raw)){
+            if(smallProbe||hinted||AllowSecondRead(raw)||SecondRead.Tiny(f,raw)){
                 readingAgain=true;
-                reviewCooldown=now+1450;
+                reviewCooldown=now+(gameSurface&&rescue?3500:1450);
                 long epoch=qualityEpoch;
+                bool tinyEligible=!firstVisible&&rescue&&now>=tinyAfter;
+                bool onlyPlates=hinted||plateProbe&&MemoryPressure.Low&&!MemoryPressure.AllowSparseRead;
+                if(onlyPlates)tinyAfter=now+3600;
                 var snapshot=new Frame(f);
                 Diag.Event("review_start",("lines",raw.Count));
-                new Thread(()=>{
+                // Starting a dedicated thread synchronously on the compositor
+                // can page in an entire stack under memory pressure. Queue the
+                // one permitted read and return to tracking immediately.
+                ThreadPool.QueueUserWorkItem(_=>{
+                    var worker=Thread.CurrentThread;
+                    var priority=worker.Priority;
                     List<LabelPatch> output=new();
                     bool Cancelled()=>Interlocked.Read(ref qualityEpoch)!=epoch;
                     try{
-                        var words=SecondRead.Scan(snapshot,reviewReader,raw,Cancelled);
+                        if(Cancelled())return;
+                        worker.Priority=ThreadPriority.BelowNormal;
+                        if(plateProbe)output=MapPlateRead.Scan(snapshot,reviewReader,Cancelled);
+                        if(onlyPlates||output.Count!=0||Cancelled())return;
+                        // Do not magnify a whole thumbnail and then allocate
+                        // another recognizer when the first read was empty.
+                        var words=smallProbe&&MemoryPressure.Low&&raw.Count==0
+                            ?new List<(string Text,Rectangle Box)>()
+                            :SecondRead.Scan(snapshot,reviewReader,raw,Cancelled);
                         if(!Cancelled()){
                             output=ExtractPatches(snapshot,words,false,"en");
                             for(int i=0;i<output.Count&&!Cancelled();i++)
                                 output[i]=SurveyForPaint(snapshot,output[i],output);
+                            if(tinyEligible&&MemoryPressure.AllowSparseRead&&output.Count==0&&!Cancelled()){
+                                Post(()=>{if(!disposed&&!Cancelled())tinyAfter=clock.ElapsedMilliseconds+5000;});
+                                TinyAssist.Rescue(snapshot,raw,output,Cancelled,p=>{
+                                    // Post immediately, even while the next low-priority crop runs.
+                                    Post(()=>{
+                                        if(disposed||Cancelled())return;
+                                        var set=pendingReview?.Patches??new List<LabelPatch>();
+                                        set.Add(p);pendingReview=new SecondResult(epoch,set);
+                                        RequestTick();
+                                    });
+                                });
+                            }
                         }
                     }catch(Exception ex){Diag.Event("review_error",("type",ex.GetType().Name));output.Clear();}
-                    Post(()=>{
-                        readingAgain=false;
-                        if(epoch!=qualityEpoch||disposed)return;
-                        pendingReview=new SecondResult(epoch,output);
-                        RequestTick();
-                    });
-                }){IsBackground=true,Priority=ThreadPriority.BelowNormal,Name="LocalLensSecondRead"}.Start();
+                    finally{
+                        try{worker.Priority=priority;}catch(ThreadStateException){}
+                        Post(()=>{
+                            readingAgain=false;
+                            if(epoch!=qualityEpoch||disposed)return;
+                            pendingReview=new SecondResult(epoch,output);
+                            RequestTick();
+                        });
+                    }
+                });
             }
         }
-        if(waiting||reviewTranslation||failure!=null||effectiveSource!="en"||reviewAnswers.Count>0)return;
+        if(waiting||reviewTranslation||failure!=null||effectiveSource!="en"||reviewAnswers.Count>0||
+           now<modelRetryAt||transQueue.Count>0||readingAgain||pendingReview!=null)return;
         // Only consider a second decoding after the visible foreground queue drains.
         // This includes native UIA text, which needs no second OCR.
-        if(reviewQueue.Count==0&&(reviewedFrame||active.Any(t=>t.IsUia))&&!readingAgain&&pendingReview==null&&now>=reviewCooldown-1000){
+        if(now<nextReviewPlan&&reviewQueue.Count==0)return;
+        bool canRun=carefulEngine!=null||MemoryPressure.AllowCareful;
+        if((!canRun||reviewQueue.Count==0)&&now>=nextReviewPlan){
+            nextReviewPlan=now+450;
+            if(active.Exists(e=>!e.Hidden&&!e.Reviewed&&e.Painted)&&(canRun||now>=nextCheapPlan)){
+                nextCheapPlan=now+2500;
+                PlanParagraphs(now,canRun);
+            }
+            if(!canRun)return;
             foreach(var e in active){
+                if(reviewQueue.Count>0&&reviewQueue.Peek().Context!=null)break;
                 if(e.Reviewed||!e.Painted||e.Hidden||e.Translation==null||now-e.Ready<220||
-                   e.Previous!=null||e.Original.Plane!=null)continue;
+                   e.Previous!=null||e.Original.Plane!=null||now-e.LastMovedAt<240)continue;
                 if(lex.InDictionary(e.Source.Text)||!ReviewRules.Prose(e.Source.Text)){e.Reviewed=true;continue;}
                 if(carefulEngine==null&&!MemoryPressure.AllowCareful)break;
                 reviewQueue.Enqueue(new ReviewItem(e,e.Original,e.Delta,false));
                 if(reviewQueue.Count>=6)break;
             }
         }
-        if(reviewQueue.Count!=0&&!MemoryPressure.Low)ImproveNext(f,now);
+        if(canRun&&reviewQueue.Count!=0&&!MemoryPressure.Low)ImproveNext(f,now);
     }
 
     // A dark game's picture may yield just a few spurious Cyrillic glyphs.
@@ -156,13 +249,16 @@ internal sealed partial class Live
             if(lex.InDictionary(old)||(!lex.InDictionary(p.Text)&&!SecondRead.Better(old,p.Text)))continue;
             var item=new ReviewItem(hit,p,Point.Empty,true);
             if(lex.Translate(p.Text) is string ready)reviewAnswers.Enqueue(new(item,ready));
-            else reviewQueue.Enqueue(item);
+            else if(!reviewQueue.Any(q=>q.Corrected&&q.Line==hit))reviewQueue.Enqueue(item);
         }
         if(extra.Count>0){
             int added=Accept(extra,generation,true);
             if(added>0){
                 sourceLanguage=1;languageProbeAt=now+1200;languageIssue=null;
-                foreach(var e in active)if(extra.Contains(e.Original))e.Refined=true;
+                foreach(var e in active)if(extra.Contains(e.Original)){
+                    e.Refined=true;
+                    if(gameSurface)AnchorReviewedWord(e,f);
+                }
                 visibleDirty=true;
                 RequestTick();
             }
@@ -172,52 +268,68 @@ internal sealed partial class Live
 
     bool StillHere(ReviewItem item,Frame f){
         var line=item.Line;
-        if(line.Hidden||!active.Contains(line)||line.LastMovedAt>reviewAfter-320||
+        if(line.Hidden||!active.Contains(line)||line.LastMovedAt!=item.MovementStamp||
            !SameOcrBounds(CurrentBox(line),new Rectangle(item.Patch.Box.Location+new Size(item.Delta),item.Patch.Box.Size)))return false;
         return Motion.Track(item.Patch,f,item.Delta)==item.Delta;
     }
 
     void ImproveNext(Frame f,long now){
         var batch=new List<ReviewItem>(2);
-        bool enough=carefulEngine!=null||MemoryPressure.AllowCareful;
+        if(carefulEngine==null&&!MemoryPressure.AllowCareful)return;
         while(batch.Count<2&&reviewQueue.TryDequeue(out var it)){
-            if(!StillHere(it,f)||(!it.Corrected&&!enough))continue;
-            it.Line.Reviewed=true;
+            if(!StillHere(it,f)||it.Context is {} ctx&&!ctx.Items.All(i=>StillHere(i,f)))continue;
             batch.Add(it);
+            if(it.Context!=null)break;
         }
         if(batch.Count==0)return;
-        // Under pressure only correct OCR mistakes with the warm foreground model.
-        // Never start a second model unless the machine has headroom.
+        // Never acquire the foreground model's semaphore, even on a low-memory PC.
+        // Dequeued items become reviewed only after a validated result is delivered.
         long epoch=qualityEpoch;
         reviewTranslation=true;
         lastQualityUse=now;
-        Offline? existing=enough?carefulEngine:lex;
+        // Only construct the controller here: with a shared lexicon and
+        // persistence off this does no file I/O and starts no subprocess.
+        // Publish it before Fill so memory pressure can retire a cold engine.
+        bool created=carefulEngine==null;
+        var engine=carefulEngine??=new Offline(false,careful:true,shareDictionary:lex);
         new Thread(()=>{
-            Offline? engine=existing;
+            bool started=false,failed=false;
             var answers=new List<ReviewAnswer>();
             try{
-                if(Interlocked.Read(ref qualityEpoch)==epoch&&(existing!=null||MemoryPressure.AllowCareful)){
-                    engine??=new Offline(false,careful:true);
-                    var inputs=batch.Select(it=>enough?ReviewRules.Normalize(it.Patch.Text):it.Patch.Text).ToArray();
+                if(Interlocked.Read(ref qualityEpoch)==epoch&&(created?MemoryPressure.AllowCareful:!MemoryPressure.DropCareful)){
+                    started=true;
+                    var inputs=batch.Select(it=>ReviewRules.Normalize(it.Input)).ToArray();
                     engine.Fill(inputs).GetAwaiter().GetResult();
                     for(int i=0;i<batch.Count;i++){
                         if(engine.Translate(inputs[i]) is not string improved)continue;
-                        answers.Add(new(batch[i],ReviewRules.RestoreCase(batch[i].Patch.Text,improved)));
+                        answers.Add(new(batch[i],ReviewRules.RestoreCase(batch[i].Input,improved)));
                     }
                 }
-            }catch(Exception ex){Diag.Event("review_model_error",("type",ex.GetType().Name));}
-            bool created=engine!=null&&existing==null;
+            }catch(Exception ex){failed=true;Diag.Event("review_model_error",("type",ex.GetType().Name));}
             if(!Post(()=>{
                 reviewTranslation=false;
-                if(epoch!=qualityEpoch||disposed){
-                    if(created)ThreadPool.QueueUserWorkItem(_=>engine!.Dispose());
+                if(!ReferenceEquals(carefulEngine,engine))return; // retired while loading
+                if(failed||!started||epoch!=qualityEpoch||disposed||MemoryPressure.DropCareful){
+                    if(failed)modelRetryAt=clock.ElapsedMilliseconds+15000;
+                    if(created||failed||disposed||MemoryPressure.DropCareful)ReleaseCareful();
                     return;
                 }
-                if(created)carefulEngine=engine;
                 lastQualityUse=clock.ElapsedMilliseconds;
+                if(answers.Count<batch.Count){
+                    modelRetryAt=lastQualityUse+4000;
+                    // Do not repeatedly give an undecodable paragraph the head of the queue.
+                    foreach(var miss in batch){
+                        if(answers.Any(a=>a.Item==miss))continue;
+                        if(miss.Context is {} paragraph){
+                            foreach(var part in paragraph.Items)
+                                if(ReferenceEquals(part.Line.Original,part.Patch))part.Line.ParagraphChecked=true;
+                        }else if(!miss.Corrected&&ReferenceEquals(miss.Line.Original,miss.Patch))
+                            miss.Line.Reviewed=true;
+                    }
+                }
                 foreach(var a in answers)reviewAnswers.Enqueue(a);
                 RequestTick();
-            })&&created)engine!.Dispose();
+            }))engine.Dispose();
         }){IsBackground=true,Priority=ThreadPriority.BelowNormal,Name="LocalLensCareful"}.Start();
     }
 
@@ -225,6 +337,8 @@ internal sealed partial class Live
         var it=a.Item;
         var line=it.Line;
         if(!StillHere(it,f)||line.Hidden||line.Previous!=null||line.IsUia&&it.Corrected)return;
+        if(it.Context is {} context){CommitParagraph(context,a.Text,f,now);return;}
+        if(!it.Corrected&&ReferenceEquals(it.Patch,line.Original))line.Reviewed=true;
         var old=line.Translation??line.Preview;
         bool geometry=it.Patch.Layout!=line.Original.Layout;
         if(!geometry&&a.Text==old||!ReviewRules.Accept(it.Patch.Text,old,a.Text,it.Corrected,geometry))return;
@@ -241,7 +355,7 @@ internal sealed partial class Live
         line.Offset=it.Delta.Y;
         line.Source=Motion.ShiftX(next,it.Delta.X);
         line.Translation=a.Text;
-        line.Reviewed=true;
+        line.Reviewed=!geometry||it.Corrected;
         line.Refined=true;
         line.Ready=now-140;
         line.Candidate=line.Preview=null;
@@ -324,10 +438,13 @@ internal static class ReviewRules
             if(next.Length<old.Length*.58||next.Length>old.Length*1.55)return false;
             if(SourceLanguage.CountLatin(next)>SourceLanguage.CountLatin(old))return false;
         }
-        string? last=null;
-        foreach(var word in next.Split(' ',StringSplitOptions.RemoveEmptyEntries)){
-            if(word.Length>=3&&string.Equals(word,last,StringComparison.OrdinalIgnoreCase))return false;
-            last=word;
+        if(ScreenTerms.HasEcho(next))return false;
+        // A second pass also has inferior candidates. Don't churn a short
+        // working translation for punctuation or a different case convention.
+        if(!corrected&&old!=null){
+            if(old.TrimEnd('.', '!', '…').Equals(next.TrimEnd('.', '!', '…'),StringComparison.OrdinalIgnoreCase))return false;
+            if(!geometry&&old.Length<48&&next.Length<=old.Length*1.25&&SourceLanguage.CountLatin(old)==0&&!ScreenTerms.HasEcho(old)&&
+                !old.Contains('\uFFFD')&&Numbers(source).SequenceEqual(Numbers(old)))return false;
         }
         return true;
     }

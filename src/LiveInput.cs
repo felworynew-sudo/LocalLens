@@ -53,7 +53,7 @@ internal sealed partial class Live
             () => targetSetting,
             OpenPanel,
             () => { try { layer.Dismiss(); } catch { } },
-            layer.Handle);
+            layer.Surface);
     }
 
     bool OnPointerRightDown(Point screen) => quick?.OnRightDown(screen) ?? false;
@@ -90,6 +90,9 @@ internal sealed partial class Live
             return false;
         if (quick?.IsOwnPoint(screen) == true) return false;
         long now = clock.ElapsedMilliseconds;
+        // A real wheel event can interrupt the quiet interval for an
+        // animated game. Preserve the normal scroll cadence within a burst.
+        if (gameSurface && now - wheelLastAt >= 480) NoteFrameChange();
         wheelDeltaAccum += delta;
         wheelLastAt = now;
         scrollActiveUntil = Math.Max(scrollActiveUntil, now + 150);
@@ -123,7 +126,7 @@ internal sealed partial class Live
         bool own = quick?.IsOwnPoint(screen) ?? false;
         quick?.OnLeftDown(screen, own);
         if (own) return false;
-        if (!PointerHook.AltDown || !area.Contains(screen)||!Layer.IsWindowVisible(layer.Handle)||
+        if (!PointerHook.AltDown || !area.Contains(screen)||!Layer.IsWindowVisible(layer.Surface)||
             target!=Layer.GetForegroundWindow())
             return false;
         var lines = BuildSelectionLines();
@@ -159,7 +162,7 @@ internal sealed partial class Live
         // the layer immediately, using the pointer stream instead of waiting for
         // the next capture/track pass. Entry offsets are window-relative.
         if (PointerHook.LeftButtonDown && target != IntPtr.Zero && !area.IsEmpty && Layer.GetForegroundWindow()==target &&
-            Layer.IsWindowVisible(layer.Handle))
+            Layer.IsWindowVisible(layer.Surface))
         {
             var current = Layer.Area(target);
             if (!current.IsEmpty && current.Size==area.Size &&
@@ -289,9 +292,23 @@ internal sealed partial class Live
         for (int i = active.Count - 1; i >= 0; i--)
         {
             var entry = active[i];
-            Point? next = Motion.Follow(entry.Original, f, entry.Delta, 0, dy);
-            if (next is null)
-                next = Motion.Track(entry.Original, f, entry.Delta, new Point(0, dy));
+            bool known = KnownPlate(entry, out ulong stamp);
+            Point? next;
+            if (PinnedInk(entry,f))next=entry.Delta;
+            else if (known)
+            {
+                next = TrackPlate(entry, f, stamp, new Point(0, dy), out bool skipped);
+                // The global shift was measured from the current pixels.
+                // TrackPlate already searched stationary and moved matches.
+                if (next is null && !skipped && !ExitsVertical(entry.Original.Box,entry.Delta,dy,f.H))
+                    next = Motion.Track(entry.Original, f, entry.Delta, new Point(0, dy));
+            }
+            else
+            {
+                next = Motion.Follow(entry.Original, f, entry.Delta, 0, dy);
+                if (next is null && !CheapFragment(entry,now))
+                    next = Motion.Track(entry.Original, f, entry.Delta, new Point(0, dy));
+            }
             if (next is not Point shift)
             {
                 QueueSign(entry,f);
@@ -309,6 +326,8 @@ internal sealed partial class Live
             {
                 Point step = new(shift.X - entry.Delta.X, shift.Y - entry.Delta.Y);
                 entry.Velocity = new Point(Math.Clamp(step.X, -600, 600), Math.Clamp(step.Y, -600, 600));
+                entry.LastVerifiedStep = entry.Velocity;
+                if (known) RememberPlateStep(entry, step);
                 if (shift.X != entry.Delta.X) entry.Source = Motion.ShiftX(entry.Original, shift.X);
                 entry.Delta = shift;
                 entry.Offset = shift.Y;

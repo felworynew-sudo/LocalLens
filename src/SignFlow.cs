@@ -169,6 +169,10 @@ internal static partial class SignFlow
             return false;
         if(Math.Abs((long)previous.X)>1_000_000||Math.Abs((long)previous.Y)>1_000_000)return false;
         if(ProjectIsolatedLine(original,current,previous,velocity,out patch))return true;
+        // A sign can stop while hidden behind an obstacle. Check the last
+        // verified position before the costlier sparse correspondence pass.
+        if((Math.Abs((long)velocity.X)>Math.Max(12,bw/14)||Math.Abs((long)velocity.Y)>Math.Max(8,bh/5))&&
+           ProjectIsolatedLine(original,current,previous,Point.Empty,out patch))return true;
 
         var origInk = new bool[bw * bh];
         int inkCount = 0;
@@ -649,7 +653,6 @@ internal static partial class SignFlow
         Span<int> bTotal = stackalloc int[Bins];
         Span<int> bShape = stackalloc int[Bins];
         Span<int> bColor = stackalloc int[Bins];
-        fTotal.Clear();fShape.Clear();fColor.Clear();bTotal.Clear();bShape.Clear();bColor.Clear();
         fTotal.Clear(); fShape.Clear(); fColor.Clear();
         bTotal.Clear(); bShape.Clear(); bColor.Clear();
         int fTotalAll = 0, fShapeAll = 0, fColorAll = 0;

@@ -24,7 +24,7 @@ internal sealed class WindowsText
     int demand;
     internal static bool PreferBilingual(string source)
         => source=="auto" || SourceLanguage.ScriptOf(source) is "latin" or "cyrillic";
-    public void Warm(string source)
+    public void Warm(string source,bool englishSheet=false)
     {
         if(Volatile.Read(ref demand)!=0)return;
         try
@@ -38,6 +38,7 @@ internal sealed class WindowsText
                 g.DrawString("Settings", font, Brushes.White, 16f, 12f);
             }
             if(Volatile.Read(ref demand)!=0)return;
+            if(englishSheet){Read(probe);return;}
             if(PreferBilingual(source)&&ReadBilingual(probe)!=null)return;
             if(Volatile.Read(ref demand)==0)ReadForLanguage(probe,source=="auto"?"en":source);
         }
@@ -477,8 +478,69 @@ internal sealed class WindowsText
 
     // Only on a confirmed English OCR pass. Native controls and Russian
     // source text must retain the spelling provided by the application.
+    // Interior capital I and lower-case l are indistinguishable in many
+    // UI fonts. Only apply a repair backed by the local word list.
+    // Bitmap game fonts frequently merge lower-case l and the digit 1.
+    // Only repair a whole English command, never an arbitrary product code,
+    // a trailing number, or a substring of a sentence.
+    static readonly string[] GameCommands=[
+        "Singleplayer","Multiplayer","Encyclopedia","Leaderboard","Leaderboards",
+        "Controller","Controls","Resolution","Fullscreen","Windowed","Difficulty",
+        "Tutorial","Tutorials","Inventory","Options","Achievements","Statistics",
+        "Continue","Campaign","Campaigns","Skirmish","Loadout","Collection"];
+    internal static string RepairGameCommand(string text){
+        if(text.Length is <7 or >15||!char.IsAsciiLetter(text[0])||!char.IsAsciiLetter(text[^1])||
+            text.AsSpan().IndexOfAny('1','0',' ')<0)return text;
+        Span<char> letters=stackalloc char[15];
+        int n=0,spaces=0,errors=0;
+        foreach(char c in text){
+            if(c==' '){
+                if(++spaces>1)return text;
+                continue;
+            }
+            if(c is '0' or '1'){
+                if(++errors>2)return text;
+                letters[n++]=c=='1'?'l':'o';
+            }else if(char.IsAsciiLetter(c))letters[n++]=c;
+            else return text;
+        }
+        foreach(string value in GameCommands)
+            if(MemoryExtensions.Equals(letters[..n],value.AsSpan(),StringComparison.OrdinalIgnoreCase))return value;
+        return text;
+    }
+
+    internal static string RepairStems(string text){
+        if(!text.Contains('I')||text.Length<4||text.Length>160)return text;
+        var tokens=text.Split(' ');bool changed=false;
+        for(int i=0;i<tokens.Length;i++){
+            string word=tokens[i];
+            if(word.Length<4||!word.Contains('I')||!word.Any(char.IsAsciiLetterLower)||
+               !IsAsciiWord(word)||KnownWords.Value.Contains(word))continue;
+            string fixedWord=word.Replace('I','l');
+            if(KnownWords.Value.Contains(fixedWord)){
+                tokens[i]=fixedWord;changed=true;
+            }
+        }
+        return changed?string.Join(" ",tokens):text;
+    }
+
+    static readonly string[] OptionValues=["afterDelay","onFocusChange","onWindowChange"];
     internal static string RepairEnglishLabel(string word,bool englishColumn){
         if(word.Length is <3 or >32)return word;
+        // A thin stroke can vanish between two letters of a camelCase option.
+        // Match a single missing character against known UI values only.
+        if(word.Length>=7&&char.IsAsciiLetterLower(word[0])&&word.Any(char.IsAsciiLetterUpper)&&IsAsciiWord(word)){
+            string? found=null;
+            foreach(string value in OptionValues){
+                if(word.Length+1!=value.Length)continue;
+                int i=0;
+                while(i<word.Length&&word[i]==value[i])i++;
+                if(i==0||i==word.Length||!word.AsSpan(i).SequenceEqual(value.AsSpan(i+1)))continue;
+                if(found!=null)return word;
+                found=value;
+            }
+            if(found!=null)return found;
+        }
         if(word[0]=='l'&&word.Length>=5&&IsAsciiWord(word)&&!KnownWords.Value.Contains(word)){
             string corrected="I"+word[1..];
             if(KnownWords.Value.Contains(corrected))return corrected;
@@ -503,6 +565,7 @@ internal sealed class WindowsText
         return KnownWords.Value.Contains(candidate)?candidate:word;
     }
 
+    internal static bool KnownUiWord(string token)=>token.Length>=3&&KnownWords.Value.Contains(token);
     private static HashSet<string> LoadKnownWords()
     {
         var words = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

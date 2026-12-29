@@ -8,11 +8,17 @@ namespace LocalLens;
 // translation; using the width of the Russian text would bias the match.
 internal static class FaceMatcher
 {
-    static readonly string[] Families = ["Segoe UI", "Arial", "Tahoma", "Consolas", "Times New Roman"];
+    static readonly string[] Families = ["Segoe UI", "Arial", "Tahoma", "Consolas", "Times New Roman", "Georgia"];
     static readonly Dictionary<(int Text, ulong Shape), (string? Name, bool Bold)> Cache = new();
 
     internal static (string? Name, bool Bold) Match(LabelPatch source)=>MatchCore(source,null);
     static (string? Name, bool Bold) MatchCore(LabelPatch source,List<string>? log)
+    {
+        int unlimited=-1;
+        return MatchCore(source,log,ref unlimited);
+    }
+    internal static (string? Name,bool Bold) MenuMatch(LabelPatch source,ref int budget) => MatchCore(source,null,ref budget);
+    static (string? Name, bool Bold) MatchCore(LabelPatch source,List<string>? log,ref int budget)
     {
         var b = source.Box;
         var text = source.Text;
@@ -34,6 +40,8 @@ internal static class FaceMatcher
         var key = (StringComparer.Ordinal.GetHashCode(text),shape);
         lock(Cache)
             if(log==null && Cache.TryGetValue(key,out var hit)) return hit.Name==null ? fallback : hit;
+        if (budget==0) return fallback;
+        if (budget>0) budget--;
         (string? Name,bool Bold) result;
         try { result=Compare(source,log); }
         catch(Exception ex) when(ex is ExternalException or ArgumentException) { log?.Add(ex.Message);return fallback; }

@@ -19,6 +19,8 @@
 
 Подсветка показывает, какие надписи найдены. Готовые строки появляются по мере перевода. Когда окно перестаёт двигаться, приложение повторно проверяет распознавание и при достаточном объёме свободной памяти уточняет перевод. В играх лучше использовать оконный режим или окно без рамки.
 
+В выпуске 1.1.0 для Windows улучшено распознавание мелких подписей и текста при масштабе 150 %. Для уточнения английского текста и перевода в комплекте есть две дополнительные локальные модели. При нехватке памяти повторный проход может быть отложен. Устанавливать Python отдельно не нужно.
+
 [Инструкция для Windows, обновление и удаление](distribution/README.txt)
 
 ### macOS
@@ -44,7 +46,7 @@
 
 ### Windows x64
 
-Понадобятся Windows, .NET 9 SDK и [архив Windows из выпуска v1.0.0](https://github.com/felworynew-sudo/LocalLens/releases/download/v1.0.0/LocalLens-Windows-x64.zip). В корне чистой рабочей копии выполните в PowerShell
+Понадобятся Windows, .NET 9 SDK и [архив Windows из выпуска v1.1.0](https://github.com/felworynew-sudo/LocalLens/releases/download/v1.1.0/LocalLens-Windows-x64.zip). В корне чистой рабочей копии выполните в PowerShell
 
 ```powershell
 .\tools\Restore-Windows.ps1 -Archive "$HOME\Downloads\LocalLens-Windows-x64.zip"
@@ -52,11 +54,11 @@ dotnet publish .\src\LocalLens.csproj -c Release -r win-x64 --self-contained tru
 .\artifacts\app\LocalLens.exe
 ```
 
-Сценарий проверяет SHA-256 архива и извлекает только зависимости. Для пересборки библиотеки композиции доступны [исходники и сценарий C++](src/native). Для упаковки и тестовой установки см. [Build-Windows.ps1](distribution/Build-Windows.ps1). Сценарий упаковки сверяет версии среды выполнения с перечнем компонентов выпуска.
+Сценарий проверяет SHA-256 архива и извлекает только зависимости. В их числе модель распознавания небольших подписей и среда OPUS-MT. Для пересборки библиотеки композиции доступны [исходники и сценарий C++](src/native). Для упаковки и тестовой установки см. [Build-Windows.ps1](distribution/Build-Windows.ps1). Сценарий упаковки сверяет версии среды выполнения с перечнем компонентов выпуска.
 
 ### macOS
 
-Понадобятся инструменты разработчика Apple и SDK macOS 14 или новее. Скачайте [комплект сборки v1.0.0](https://github.com/felworynew-sudo/LocalLens/releases/download/v1.0.0/LocalLens-macOS-build-kit.zip). Для сборки кода из этого репозитория выполните в корневой папке
+В выпуске 1.1.0 архив приложения для Mac и комплект сборки совпадают с версией 1.0.0. Понадобятся инструменты разработчика Apple и SDK macOS 14 или новее. Скачайте [комплект сборки v1.0.0](https://github.com/felworynew-sudo/LocalLens/releases/download/v1.0.0/LocalLens-macOS-build-kit.zip). Для сборки кода из этого репозитория выполните в корневой папке
 
 ```bash
 cd macOS
@@ -68,4 +70,4 @@ bash build.sh
 
 ## Сторонние компоненты
 
-[Перечень компонентов и источников](distribution/THIRD-PARTY-NOTICES.txt) · [Уведомления движка](src/engine/notices) · [Уведомления .NET](distribution/notices). Лицензии сторонних компонентов относятся к соответствующим компонентам.
+[Перечень компонентов и источников](distribution/THIRD-PARTY-NOTICES.txt) · [Уведомления движка](src/engine/notices) · [Уведомления .NET и локальных моделей](distribution/notices) · [Распознавание мелкого текста](src/tiny/README.txt). Лицензии сторонних компонентов относятся к соответствующим компонентам.

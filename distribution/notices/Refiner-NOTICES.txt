@@ -1,0 +1,73 @@
+LocalLens for Windows x64
+Optional offline translation module
+
+The files listed below belong to the optional app/refiner directory.
+The module can use local CPU translation to refine an initial result.
+Each component retains its own terms. The open source licenses for the
+model and inference packages do not license separate vendor libraries.
+
+OPUS-MT English to Russian
+
+Original model by Helsinki-NLP, University of Helsinki
+https://huggingface.co/Helsinki-NLP/opus-mt-en-ru
+INT8 conversion by ordois for the CTranslate2 runtime
+https://huggingface.co/ordois/opus-mt-en-ru-ctranslate2-int8
+
+Both model cards identify Apache License 2.0. The distributed weights
+have been converted from Marian to CTranslate2 and quantized to INT8
+by the upstream converter. The model package contains the converted
+weights, vocabulary, SentencePiece files, configuration and a manifest
+with SHA-256 digests in opus-mt-en-ru-ctranslate2-int8/manifest.json.
+The full Apache License 2.0 is included in SentencePiece-LICENSE.txt
+alongside this notice.
+
+CTranslate2 4.9.5
+
+SYSTRAN and The OpenNMT Authors. MIT License.
+See CTranslate2-LICENSE.txt alongside this notice.
+https://github.com/OpenNMT/CTranslate2/tree/v4.9.5
+https://pypi.org/project/ctranslate2/4.9.5/
+
+SentencePiece 0.2.3
+
+Google and the SentencePiece authors. Apache License 2.0.
+See SentencePiece-LICENSE.txt alongside this notice.
+https://github.com/google/sentencepiece/tree/v0.2.3
+https://pypi.org/project/sentencepiece/0.2.3/
+The Darts-clone notice is in SentencePiece-darts_clone.txt.
+
+Python runtime
+
+CPython 3.12.10, Python Software Foundation and contributors.
+https://www.python.org/downloads/release/python-31210/
+The embedded Windows x64 runtime contains a subset of the original
+distribution with a local module search path. The Python license and
+bundled third-party notices, including libffi and bzip2, are provided
+in app/refiner/runtime/LICENSE.txt.
+
+OpenSSL 3.0.16, libcrypto-3.dll and libssl-3.dll.
+Copyright 1998-2025 The OpenSSL Authors. All rights reserved.
+Apache License 2.0. See SentencePiece-LICENSE.txt for the license text.
+https://github.com/openssl/openssl/tree/openssl-3.0.16
+
+Runtime libraries from third-party Windows packages
+
+NVIDIA cuDNN 9.10.2.21, cudnn64_9.dll.
+Copyright (c) 2014-2023 NVIDIA CORPORATION & AFFILIATES.
+All rights reserved. This runtime accompanies CTranslate2 for use as
+part of this application. The local translation worker selects CPU.
+https://docs.nvidia.com/deeplearning/cudnn/backend/v9.10.2/reference/eula.html
+
+Intel OpenMP Runtime Library, libiomp5md.dll, file version 20250910.
+Copyright (C) 1997-2025, Intel Corporation. All rights reserved.
+This runtime accompanies CTranslate2.
+https://www.intel.com/content/www/us/en/developer/articles/license/end-user-license-agreement.html
+
+Microsoft Visual C++ runtime DLLs in the CPython and SentencePiece
+packages include vcruntime140, vcruntime140_1, msvcp140 and vcomp140.
+Copyright Microsoft Corporation. All rights reserved.
+https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution
+https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files
+
+The runtime libraries remain subject to their respective vendor terms.
+No separate right to extract or redistribute them is granted here.

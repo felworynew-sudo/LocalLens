@@ -9,9 +9,9 @@ internal sealed partial class Live
     string effectiveSource = "en";
     string? languageIssue;
 
-    void InitializeLanguages()
+    void InitializeLanguages(LanguagePreferences? prefs=null)
     {
-        var prefs = LanguagePreferences.Load();
+        prefs ??= LanguagePreferences.Load();
         sourceSetting = prefs.Source;
         targetSetting = prefs.Target;
         effectiveSource = string.Equals(sourceSetting, "auto", StringComparison.OrdinalIgnoreCase) ? "en" : sourceSetting;

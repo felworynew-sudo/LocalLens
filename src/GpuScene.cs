@@ -17,17 +17,18 @@ internal sealed class GpuScene : IDisposable
     [DllImport(Library,CallingConvention=CallingConvention.Cdecl)] static extern int LensClear(nint handle);
     [DllImport(Library,CallingConvention=CallingConvention.Cdecl)] static extern int LensWaitForCommit(nint handle);
     [DllImport(Library,CallingConvention=CallingConvention.Cdecl)] static extern void LensDispose(nint handle);
+    internal SurfaceThread? Owner {get;set;}
     nint handle;
     Task<nint>? preparing;
     HashSet<ulong> uploaded=new(),drawing=new();
     public bool Active{get;private set;}
     bool failed;
     internal bool PreparationFinished=>preparing?.IsCompleted==true;
+    internal bool CanPromote=>!failed&&!Active&&(handle!=0||PreparationFinished);
     internal bool WaitForCommitForTest()=>Active&&handle!=0&&LensWaitForCommit(handle)!=0;
     public void Prepare(){
         if(failed||handle!=0||preparing!=null)return;
-        // The worker never sees an HWND. Once the device is ready the UI
-        // thread takes sole ownership and attaches it to the current layer.
+        // The device is prepared without an HWND. Attach once on the window thread.
         preparing=Task.Run(static ()=>{
             var start=Diag.Ticks();
             nint device;
@@ -47,7 +48,10 @@ internal sealed class GpuScene : IDisposable
                 preparing=null;
                 if(!task.IsCompletedSuccessfully)return Fail();
                 handle=task.Result;
-                if(handle==0||LensAttach(handle,window)==0)return Fail();
+                if(handle==0)return Fail();
+                // Native Attach validates the owning thread. Only this one-time
+                // call needs marshalling. Tiles and commits remain serialized here.
+                if((Owner==null?LensAttach(handle,window):Owner.Attach(()=>LensAttach(handle,window)))==0)return Fail();
             }
             drawing.Clear();
             if(handle!=0&&LensBegin(handle,size.Width,size.Height)!=0)return true;
@@ -63,6 +67,13 @@ internal sealed class GpuScene : IDisposable
         using var strip=new Bitmap(rect.Width,rect.Height,PixelFormat.Format32bppPArgb);
         using(var g=Graphics.FromImage(strip))g.Clear(color);
         return Add(id,rect.Location,strip);
+    }
+    // Retain a recently hidden nameplate only if its surface is already
+    // resident. An offset outside both axes clips every pixel from the HWND.
+    internal bool KeepClipped(ulong id,Size size){
+        if(!uploaded.Contains(id)||drawing.Contains(id)||drawing.Count>=512)return true;
+        drawing.Add(id);
+        return LensTile(handle,id,-size.Width-8,-size.Height-8,size.Width,size.Height,0,0)!=0||Fail();
     }
     public bool Add(ulong id,Point pos,Bitmap bitmap){
         if(!drawing.Add(id))return Fail();

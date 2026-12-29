@@ -33,13 +33,15 @@ internal static class CompositionTest
         using var bg=new SampleForm{ShowInTaskbar=false,FormBorderStyle=FormBorderStyle.None,
             StartPosition=FormStartPosition.Manual,BackColor=Color.Blue,AutoScaleMode=AutoScaleMode.None,
             Bounds=new Rectangle(origin,size),TopMost=true};
-        using var layer=new Layer(false);
+        using var layer=new Layer(false,true);
+        if(Environment.GetEnvironmentVariable("LOCALLENS_SURFACE_THREAD")!="0")
+            Check(layer.Surface!=layer.Handle,"dedicated position pump owns the visible window");
         using var block=new Bitmap(40,40,PixelFormat.Format32bppPArgb);
         using(var g=Graphics.FromImage(block))g.Clear(Color.Red);
         var gpu=layer.Scene;
         bool Draw(int x,Color tint){
             layer.Canvas(size);
-            if(!gpu.Begin(layer.Handle,size)||!gpu.Add(1,new Point(x,12),block)||
+            if(!gpu.Begin(layer.Surface,size)||!gpu.Add(1,new Point(x,12),block)||
                 !layer.CommitScene(size,origin,tint))return false;
             // DwmFlush alone does not say whether DirectComposition has
             // finished processing this particular visual tree yet.
@@ -65,7 +67,7 @@ internal static class CompositionTest
             if(!Check(SpinWait.SpinUntil(()=>gpu.PreparationFinished,TimeSpan.FromSeconds(15)),
                 "background device preparation finished"))return 1;
             Check(!gpu.Active,"preparing a device leaves the layer untouched");
-            if(!Check(SetWindowDisplayAffinity(layer.Handle,0),"synthetic markers visible to test"))return 1;
+            if(!Check(SetWindowDisplayAffinity(layer.Surface,0),"synthetic markers visible to test"))return 1;
             bg.Show();Settle();
             if(!Check(Marker(32,false)&&Marker(112,false),"background visible"))return 1;
             if(!Check(Draw(12,Color.Transparent),"hardware initialization and commit"))return 1;
@@ -75,6 +77,16 @@ internal static class CompositionTest
             if(!Check(Draw(92,Effects.VeilColor),"retained offset commit"))return 1;
             Settle();
             Check(Marker(32,false)&&Marker(112,true),"old tile removed and new position visible");
+            if(!Check(gpu.Begin(layer.Surface,size)&&gpu.KeepClipped(1,block.Size)&&
+                gpu.KeepClipped(999,block.Size)&&layer.CommitScene(size,origin,Effects.VeilColor)&&
+                gpu.WaitForCommitForTest(),"park an uploaded label without uploading a missing tile"))return 1;
+            Settle();
+            Check(Marker(32,false)&&Marker(112,false),"parked tile leaves no stale pixels");
+            using(var g=Graphics.FromImage(block))g.Clear(Color.Blue);
+            if(!Check(Draw(92,Color.Transparent),"restore parked tile"))return 1;
+            Settle();
+            Check(Marker(32,false)&&Marker(112,true),"return reuses the GPU surface without reading the CPU bitmap");
+            using(var g=Graphics.FromImage(block))g.Clear(Color.Red);
             gpu.Clear();Settle();
             Check(Marker(32,false)&&Marker(112,false),"clear");
             var cpu=layer.Canvas(size);
@@ -94,12 +106,12 @@ internal static class CompositionTest
             Check(gpu.Active&&Marker(32,true),"DIB resize preserves the last committed GPU frame");
             if(!Check(Draw(12,Effects.VeilColor),"retained resize commit"))return 1;
             Settle();
-            var resized=Layer.Area(layer.Handle);
+            var resized=Layer.Area(layer.Surface);
             Check(resized==new Rectangle(origin,size),$"resized native window {resized} requested {size}");
             Check(Marker(32,true),"marker in resized window");
             Check(Marker(112,false),"background beyond resized window");
             size=new Size(152,64);
-            if(!Check(gpu.Begin(layer.Handle,size)&&layer.CommitScene(size,origin,Effects.VeilColor),
+            if(!Check(gpu.Begin(layer.Surface,size)&&layer.CommitScene(size,origin,Effects.VeilColor),
                 "empty frame between two scrolling pages"))return 1;
             Settle();
             Check(gpu.Active&&Marker(32,false)&&Marker(112,false),"no stale tiles on an empty page");
@@ -115,7 +127,7 @@ internal static class CompositionTest
             Settle();
             Check(!gpu.Active&&Marker(32,true)&&Marker(112,false),"CPU replaces a committed GPU frame");
             gpu.Clear();Settle();
-            Check(SetWindowDisplayAffinity(layer.Handle,0x11),"capture exclusion restored");
+            Check(SetWindowDisplayAffinity(layer.Surface,0x11),"capture exclusion restored");
             if(Check(Draw(12,Effects.VeilColor),"protected surface commit")){
                 Settle();
                 Check(Marker(32,false)&&Marker(112,false),"overlay absent from screen capture");

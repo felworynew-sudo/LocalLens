@@ -10,6 +10,13 @@ internal sealed partial class Live
     void Pace(long now,bool moving,bool drawing){
         if(moving||drawing)lastActivity=now;
         int next=Cadence(now-lastActivity,moving,drawing);
+        if(next==InteractiveMs && moving && !area.IsEmpty && target!=0 && active.Count!=0 &&
+           (indicatorScrolling || now<windowMotionUntil || motionHasVelocity)){
+            // Limit active captures to the display cadence. No global timer
+            // resolution change, no extra thread and no extra idle wake-ups.
+            int hz=motionDisplay.Frequency(target,area);
+            next=LiveMotionTiming.Interval(hz,clock.ElapsedMilliseconds-now,InteractiveMs);
+        }
         if(tick.Interval!=next)tick.Interval=next;
     }
 
@@ -17,7 +24,18 @@ internal sealed partial class Live
     // desktop may have an entirely different screen origin for its first
     // visible pixel. Keep only labels independently confirmed on the new frame.
     static Point? VerifyResize(LabelPatch patch,Frame frame,Point delta,Rectangle before,Rectangle after){
-        return Motion.Follow(patch,frame,delta,before.X-after.X,before.Y-after.Y);
+        if(Motion.Follow(patch,frame,delta,before.X-after.X,before.Y-after.Y) is Point exact)return exact;
+        // A right-aligned command or status bar moves with the client edge,
+        // even when the top-left origin did not change. Only try the few
+        // standard anchors. A scale change still needs a newly measured patch.
+        int dw=after.Width-before.Width,dh=after.Height-before.Height;
+        if(dw==0&&dh==0)return null;
+        if(Motion.Follow(patch,frame,delta,dw,dh) is Point corner)return corner;
+        if(dw!=0&&dh!=0){
+            if(Motion.Follow(patch,frame,delta,dw,0) is Point right)return right;
+            if(Motion.Follow(patch,frame,delta,0,dh) is Point bottom)return bottom;
+        }
+        return Motion.Follow(patch,frame,delta,dw/2,dh/2);
     }
 
     void ResizeTracks(Frame frame,Rectangle before,Rectangle after,long now){
@@ -56,7 +74,7 @@ internal sealed partial class Live
     static Point? CheckReturningRow(Entry entry,Frame frame,int dy,long now){
         entry.MissedScroll=Math.Clamp(entry.MissedScroll+dy,-frame.H,frame.H);
         if(entry.LostAt==now||now-entry.LostAt>=TrackGraceMs)return null;
-        return Motion.Follow(entry.Original,frame,entry.Delta,0,entry.MissedScroll);
+        return Motion.ReturningRow(entry.Original,frame,entry.Delta,entry.MissedScroll);
     }
 
     internal static void VerifyPacing(Action<bool,string> require){

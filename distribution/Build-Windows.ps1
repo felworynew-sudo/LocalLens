@@ -140,14 +140,24 @@ try {
         'engine/node.exe','engine/local.cjs','engine/lexicalShortlist.bin','engine/model.bin','engine/vocab.bin',
         'engine/models.json','engine/package.json','engine/worker/translator-worker.js',
         'engine/worker/bergamot-translator-worker.js','engine/worker/bergamot-translator-worker.wasm',
+        'tiny/characters.txt','tiny/LICENSE.txt','tiny/README.txt','refiner/worker.py','refiner/README-RU.txt',
         'engine/notices/bergamot.txt','engine/notices/node.txt','engine/notices/leptonica.txt','engine/notices/tesseract.txt')
     foreach($name in $files){Add-Payload "app/$name" ([IO.Path]::Combine($App,$name))}
+    # Explicit, pinned model and runtime payload, shared with the source restore tool.
+    $modelFiles = @{}
+    foreach($row in Get-Content -LiteralPath (Join-Path $PSScriptRoot '../tools/Windows-models.sha256')){
+        if($row -notmatch '^([a-f0-9]{64})  ((?:tiny|refiner)/[a-zA-Z0-9_./-]+)$' -or $row.Contains('..')){throw 'Invalid model file list'}
+        $name = $Matches[2]
+        $modelFiles["app/$name"]=$Matches[1]
+        Add-Payload "app/$name" (Join-Path $App $name)
+    }
     foreach($name in 'README.txt','THIRD-PARTY-NOTICES.txt','notices/dotnet.txt','notices/dotnet-desktop.txt',
+        'notices/CTranslate2-LICENSE.txt','notices/SentencePiece-LICENSE.txt','notices/SentencePiece-darts_clone.txt','notices/Refiner-NOTICES.txt',
         'notices/dotnet-runtime-third-party.txt','notices/dotnet-reflection-third-party.txt','notices/dotnet-third-party.txt'){
         Add-Payload $name (Join-Path $PSScriptRoot $name)
     }
     foreach($name in 'LocalLens.exe','LocalLens.dll','LocalLensComposition.dll','phrases.tsv','game.tsv','game-ui.tsv','ui.tsv',
-        'engine/local.cjs','engine/worker/translator-worker.js','engine/models.json','engine/package.json'){
+        'engine/local.cjs','engine/worker/translator-worker.js','engine/models.json','engine/package.json','refiner/worker.py'){
         Assert-PublicFile $payload["app/$name"]
     }
     if(-not [IO.File]::ReadAllText((Join-Path $App 'engine/worker/translator-worker.js')).Contains('pathToFileURL(__filename)')){
@@ -159,6 +169,7 @@ try {
     try {
         $manifest=foreach($pair in $payload.GetEnumerator()){
             $sum=Write-PackageEntry $pair.Key $pair.Value
+            if($modelFiles.ContainsKey($pair.Key) -and $modelFiles[$pair.Key] -ne $sum){ throw "Model dependency changed $($pair.Key)" }
             $hashes[$pair.Key]=$sum
             "$sum`t$($pair.Key)"
         }

@@ -88,3 +88,18 @@ Safe Mode	Безопасный режим
 Experimental Features	Экспериментальные функции
 Check for Updates	Проверить обновления
 Auto-Update	Автообновление
+Position	Позиция
+Direction	Направление
+Altitude	Высота
+Velocity	Скорость
+Rotation	Поворот
+Faster	Быстрее
+Slower	Медленнее
+Legacy	Устаревший
+Clouds	Облака
+Sky	Небо
+Render distance	Дальность прорисовки
+Render mode	Режим рендеринга
+Render type	Тип рендеринга
+Vertices	Вершины
+Particles	Частицы

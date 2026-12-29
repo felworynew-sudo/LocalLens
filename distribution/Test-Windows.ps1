@@ -108,6 +108,10 @@ Check-Release ($links.Count -gt 0) 'Start menu shortcut created in fixture'
 $answer=Start-ReleaseTest "$install/app/engine/node.exe" 'local.cjs' '["The quiet forest is behind the old village."]'
 Check-Release ($answer -match '[\u0400-\u04ff]') 'local English-Russian model in path containing Cyrillic, spaces, #, &, parentheses and %'
 
+$answer=Start-ReleaseTest "$install/app/refiner/runtime/python.exe" '-I -B -u ../worker.py' '["The quiet forest is behind the old village."]'
+Check-Release ($answer -match '[\u0400-\u04ff]') 'offline OPUS-MT refinement in installed copy'
+Check-Release ((Test-Path -LiteralPath "$install/app/tiny/english.onnx") -and (Test-Path -LiteralPath "$install/app/tiny/characters.txt")) 'small label OCR model and alphabet present'
+
 [IO.File]::WriteAllText("$install/foreign.txt",'unrelated')
 $null=Start-ReleaseTest $fixture '--remove'
 Check-Release (!(Test-Path -LiteralPath "$install/app/LocalLens.exe")) 'uninstall removes product files'

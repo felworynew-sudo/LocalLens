@@ -16,6 +16,12 @@ internal static class Checks
             report.WriteLine($"Sign flow synthetic suite {flowTimer.Elapsed.TotalMilliseconds:F2} ms including fixture generation");
             Live.VerifyFrameRules(Require);
             Live.VerifyPacing(Require);
+            Live.VerifyScrollReturn(Require);
+            Live.VerifyCommandInk(Require);
+            Live.VerifyCameraPacing(Require);
+            Live.VerifyGameFrame(Require);
+            DesktopDecisionChecks.Run(Require);
+            TileGraceChecks.Run(Require);
             using(var markers=new Bitmap(24,16))
             using(var g=Graphics.FromImage(markers)){
                 for(int width=2;width<10;width++)Effects.Pending(g,new Rectangle(2,1,width,10),100,true);

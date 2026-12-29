@@ -15,6 +15,67 @@ internal static class SecondRead
     const int HighMinNormalHits = 3;       // retry only when almost nothing was read
     const long HighMaxSourcePixels = 12_000_000;
 
+    // Only the background pass can enlarge a low-resolution UI. Keep the
+    // working set below 1.8 million pixels and map back before mask extraction.
+    internal static bool Tiny(Frame f,List<(string Text, Rectangle Box)> rows)=>
+        f.W>=240&&f.H>=100&&f.W<=1024&&f.H<=760&&
+        (rows.Count==0||rows.Count(r=>r.Box.Height<=12)*2>=rows.Count);
+    static List<(string Text,Rectangle Box)> Magnified(Frame frame,WindowsText reader,Func<bool> cancel){
+        var result=new List<(string Text,Rectangle Box)>();
+        double scale=Math.Min(frame.W<=500?4:3,Math.Sqrt(1800000.0/((long)frame.W*frame.H)));
+        if(scale<1.38||IsCancelled(cancel))return result;
+        int w=(int)Math.Round(frame.W*scale),h=(int)Math.Round(frame.H*scale);
+        using var larger=new Bitmap(w,h,PixelFormat.Format32bppRgb);
+        frame.WithReadOnlyBitmap(bmp=>{
+            using var g=Graphics.FromImage(larger);
+            g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode=PixelOffsetMode.HighQuality;
+            g.DrawImage(bmp,new Rectangle(0,0,w,h),0,0,frame.W,frame.H,GraphicsUnit.Pixel);
+            return true;
+        });
+        if(IsCancelled(cancel))return result;
+        var words=reader.ReadBilingual(larger);
+        if(words==null||IsCancelled(cancel))return result;
+        bool KnownLabel(string text){
+            if(text.Length is <3 or >90||text.Contains('\\')||text.Contains('/')||
+               text.Contains('$')||text.Contains('@')||text.Contains('_'))return false;
+            var parts=text.Split(' ',StringSplitOptions.RemoveEmptyEntries)
+                .Select(s=>s.Trim('.',',','(',')',':')).Where(s=>s.Length>2).ToArray();
+            if(parts.Length==0)return false;
+            if(frame.W>540||frame.H>440)return parts.Any(WindowsText.KnownUiWord);
+            int known=parts.Count(WindowsText.KnownUiWord);
+            // Do not turn a single familiar preposition in an otherwise
+            // garbled caption into a confident full-sentence translation.
+            return known>0&&known*3>=parts.Length*2&&
+                (parts[^1].Length<6||WindowsText.KnownUiWord(parts[^1]));
+        }
+        // A 4-8px stem may be ambiguous even when enlarged. Only request the
+        // narrow English pass if the bilingual scan found enough Latin ink.
+        if(frame.W<=540&&frame.H<=440&&words.Count>0&&
+           !IsStronglyCyrillic(words,cancel,out _)&&!IsCancelled(cancel)){
+            var local=reader.Read(larger);
+            if(local!=null&&!IsCancelled(cancel)){
+                var clean=local.Where(x=>KnownLabel(x.Text)&&IsCredibleText(x.Text)&&
+                    !words.Any(w=>IsGenuineCyrillic(w.Text)&&Touches(w.Box,x.Box))).ToList();
+                if(clean.Count>=2)words=clean;
+                else if(clean.Count==1&&!words.Any(w=>IsGenuineCyrillic(w.Text))&&
+                    clean[0].Text.Split(' ').Count(WindowsText.KnownUiWord)>=2)words=clean;
+            }
+        }
+        foreach(var (text,rc) in words){
+            if(!KnownLabel(text)||!IsCredibleText(text))continue;
+            if(BasicText(text,false)==null||text.Length<3||SourceLanguage.CountCyrillic(text)!=0||
+               text.Contains('\\')||text.Contains("://")||text.Contains('@'))continue;
+            var box=Rectangle.FromLTRB(rc.X*frame.W/w,rc.Y*frame.H/h,
+                (rc.Right*frame.W+w-1)/w,(rc.Bottom*frame.H+h-1)/h);
+            if(box.Height<4||box.Height>34||box.Width<9)continue;
+            if(box.Height<9)box.Inflate(0,1);
+            box.Intersect(new Rectangle(0,0,frame.W,frame.H));
+            if(box.Height>=6)result.Add((text,box));
+        }
+        return result;
+    }
+
     internal static List<(string Text, Rectangle Box)> Scan(
         Frame frame, WindowsText reader, List<(string Text, Rectangle Box)> first, Func<bool> cancelled)
     {
@@ -25,6 +86,22 @@ internal static class SecondRead
 
         bool strongCyrillic = IsStronglyCyrillic(first, cancelled, out bool aborted);
         if (aborted || IsCancelled(cancelled)) return none;
+        if (Tiny(frame,first)){
+            try{
+                var magnified=Magnified(frame,reader,cancelled);
+                if(IsCancelled(cancelled))return none;
+                // Require independent bilingual evidence. Exclude locations
+                // occupied by clear, full-height Russian text.
+                var safe=magnified.Where(x=>!first.Any(old=>old.Box.Height>=13&&
+                    Touches(old.Box,x.Box)&&IsGenuineCyrillic(old.Text))).ToList();
+                bool compact=frame.W<=540&&frame.H<=440;
+                if(safe.Count>=2&&safe.Sum(x=>SourceLanguage.CountLatin(x.Text))>=(compact?8:12)&&
+                   (strongCyrillic||safe.Count>=first.Count||frame.W<=540))return safe;
+                if(!strongCyrillic&&compact&&safe.Count==1&&
+                   safe[0].Text.Split(' ').Count(WindowsText.KnownUiWord)>=2&&
+                   SourceLanguage.CountLatin(safe[0].Text)>=8)return safe;
+            }catch{ /* keep standard pass available */ }
+        }
         if (strongCyrillic) return none; // do not invent Latin labels on a Russian surface
 
         bool english = false;
@@ -138,7 +215,7 @@ internal static class SecondRead
             if (Math.Abs(b.Y - tb.Y) >= b.Height * 15) continue;
             if (++family >= 4) break;
         }
-        if (family < 4) return p;
+        if (family < 4) return Typography.SurveyButton(f,p);
 
         int high = b.Top - 4, low = b.Bottom + 4;
         static int Bright(int c) => ((c >> 16) + ((c >> 8) & 255) * 2 + (c & 255)) >> 2;
@@ -189,11 +266,9 @@ internal static class SecondRead
         }
         if (mask.Count <= b.Width) return p;
 
-        return p with
+        return Typography.MenuStyle(f,p,labels) with
         {
             Mask = mask.ToArray(),
-            FontHint = "Georgia",
-            Bold = false,
             Layout = new LabelLayout(b.Left - target.Left, target.Right - b.Right, 0) { Above = 4, Below = 4 }
         };
     }

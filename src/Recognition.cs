@@ -40,6 +40,10 @@ internal sealed class Frame
     public readonly int W,H;
     public readonly int[] Pixels;
     // One independent full-frame copy, used as the per-tick scan snapshot shared by UIA and OCR.
+    internal Frame(Size size){
+        W=size.Width;H=size.Height;
+        Pixels=GC.AllocateUninitializedArray<int>(checked(W*H));
+    }
     internal Frame(Frame source){
         ArgumentNullException.ThrowIfNull(source);
         W=source.W;H=source.H;
@@ -127,6 +131,9 @@ internal sealed record LabelPatch(Rectangle Box,string Text,Color Foreground,
     // The source determines the point size even when only it has descenders.
     internal string SourceGlyphs {get;}=Text;
     internal string? FontHint {get;init;}
+    internal bool Micro {get;init;}
+    internal float MenuEm {get;init;}
+    internal int ShadowAlpha {get;init;}
     // Tracking tests only the original strokes. The more expansive repair for
     // shadowed text on a dark panel is used in tile coordinates when painting.
     internal (int X,int Y,int Background)[]? Restoration {get;init;}
@@ -480,12 +487,20 @@ internal sealed record LabelPatch(Rectangle Box,string Text,Color Foreground,
         if(Layout!=default&&(box.Left<0||box.Right>layer.Width||box.Top<0||box.Bottom>layer.Height))return false;
         box.Intersect(new Rectangle(0,0,layer.Width,layer.Height));
         if(box.Width<2||box.Height<2) return false;
-        if(Layout!=default&&Plane==null&&NativeGlyphs.TryDraw(layer,this,box,dy))return true;
+        string display=Typography.DisplayText(this,box,UiFace.Value);
+        if(display!=Text && (this with{Text=display}).PaintFitted(layer,box,dy,detail))return true;
+        return PaintFitted(layer,box,dy,detail);
+    }
+
+    bool PaintFitted(Bitmap layer,Rectangle box,int dy,float detail)
+    {
+        if(!Micro&&Layout!=default&&Plane==null&&ShadowAlpha==0&&MenuEm<=0&&NativeGlyphs.TryDraw(layer,this,box,dy))return true;
 
         // Fit the measured ink outline, not line metrics, so ascenders,
         // descenders and Cyrillic overhangs stay inside Box. A small safety
         // inset leaves room for the anti-aliased fringe.
-        const float RefEm=100f, MinEm=8f, PreferredEm=11f, MinCondense=0.85f, Pad=0.25f;
+        const float RefEm=100f, PreferredEm=11f, MinCondense=0.85f, Pad=0.25f;
+        float MinEm=Micro?Math.Clamp(Box.Height*.75f,4.2f,7f):8f;
         float targetW=box.Width-Pad*2f, targetH=box.Height-Pad*2f;
         if(Plane is {} plane){
             if(box.Size!=Box.Size)return false;
@@ -513,7 +528,7 @@ internal sealed record LabelPatch(Rectangle Box,string Text,Color Foreground,
             // condensation (never below MinCondense) for a legible glyph size.
             float hEm=RefEm*targetH/ink.Height, wEm=RefEm*targetW/ink.Width;
             float sourceTop=0,sourceEm=0;
-            if(Layout!=default&&Plane==null&&SourceGlyphs.Length is >0 and <=160&&SourceGlyphs!=Text){
+            if(!Micro&&Layout!=default&&Plane==null&&SourceGlyphs.Length is >0 and <=160&&SourceGlyphs!=Text){
                 using var original=new System.Drawing.Drawing2D.GraphicsPath();
                 try{
                     original.AddString(SourceGlyphs,face,(int)style,RefEm,PointF.Empty,StringFormat.GenericTypographic);
@@ -525,17 +540,22 @@ internal sealed record LabelPatch(Rectangle Box,string Text,Color Foreground,
                         float byWidth=Box.Width*RefEm/src.Width;
                         if(byWidth>=byHeight*.74f&&byWidth<=byHeight*1.25f&&byHeight>=MinEm){
                             sourceEm=Math.Clamp(byWidth,byHeight*.92f,byHeight*1.05f);
+                            if(MenuEm>0)sourceEm=Math.Clamp(MenuEm,sourceEm*.90f,sourceEm*1.10f);
                             sourceTop=src.Y;
                             hEm=Math.Min(hEm,sourceEm);
                         }
                     }
                 }catch(ArgumentException){ /* keep the measured target bounds */ }
             }
+            if(MenuEm>0&&sourceEm==0&&Plane==null)hEm=Math.Min(hEm,MenuEm);
+            if(Micro)hEm=Math.Min(hEm,Math.Max(7f,Box.Height*1.35f));
             float em=Math.Min(hEm,wEm), condense=1f;
             if(wEm<hEm&&(em<PreferredEm||sourceEm>0)){
                 float boosted=Math.Min(hEm,wEm/MinCondense);
-                if(boosted>em){em=boosted;condense=wEm/em;}
-                if(condense<MinCondense) continue;
+                // The reciprocal of the limit can round down by one
+                // float ULP. Keep the intended limit instead of discarding
+                // a perfectly valid word. The final path is still bounded.
+                if(boosted>em){em=boosted;condense=Math.Max(MinCondense,wEm/em);}
             }
             if(!(em>=MinEm)||float.IsInfinity(em)) continue;
 
@@ -575,6 +595,13 @@ internal sealed record LabelPatch(Rectangle Box,string Text,Color Foreground,
             using var g=Graphics.FromImage(layer);
             g.SetClip(box);
             g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            if(ShadowAlpha>0&&Plane==null&&placed.Bottom+1<=box.Bottom&&placed.Right+1<=box.Right){
+                using var shadow=new SolidBrush(Color.FromArgb(ShadowAlpha,0,0,0));
+                var state=g.Save();
+                g.TranslateTransform(1,1);
+                g.FillPath(shadow,path);
+                g.Restore(state);
+            }
             using var brush=new SolidBrush(Foreground);
             g.FillPath(brush,path);
             return true;

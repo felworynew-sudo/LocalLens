@@ -19,6 +19,24 @@ internal sealed partial class Live
 
     internal static void VerifyFrameRules(Action<bool,string> require)
     {
+        byte[] left=new byte[1283],right=new byte[1283];
+        for(int i=0;i<left.Length;i++){
+            left[i]=(byte)((i*233+31)&255);
+            right[i]=(byte)((i*137+113)&255);
+        }
+        bool exact=true;
+        for(int offset=0;offset<32;offset++){
+            long sum=0;
+            int length=1198+offset;
+            for(int i=0;i<length;i++)sum+=Math.Abs(left[i+offset]-right[i+1]);
+            exact&=ScrollProbe.Distance(left.AsSpan(offset,length),right.AsSpan(1,length))==sum;
+        }
+        require(exact,"scroll differences retain the exact scalar result at every offset and tail length");
+        require(HoldWindowPixels(400,470,10,false,true,3)&&!HoldWindowPixels(400,470,10,true,true,3)&&
+            !HoldWindowPixels(620,690,10,false,true,2)&&!HoldWindowPixels(480,470,10,false,true,3)&&
+            HoldWindowPixels(2020,2060,10,false,true,3)&&!HoldWindowPixels(2420,2490,10,false,true,3)&&
+            !HoldWindowPixels(2020,2060,10,true,true,3),
+            "continuous window drag reuses its layer, wheel and timeout resume capture");
         require(HoldWindowPixels(65,90,10,false,true)&&!HoldWindowPixels(65,90,10,true,true)&&
             !HoldWindowPixels(65,90,10,false,false)&&!HoldWindowPixels(160,180,10,false,true)&&
             !HoldWindowPixels(92,90,10,false,true),"window drag coalescing expires, never suppresses first paint or wheel input");

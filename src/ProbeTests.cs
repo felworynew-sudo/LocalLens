@@ -8,7 +8,7 @@ internal static class ProbeTests
 {
     internal static void Run(Action<bool, string> require)
     {
-        const int W = 420, H = 260;
+        const int W = 420, H = 360;
         int contentHeight = H + 4 * ScrollProbe.MaxShift;
         int[] content = new int[W * contentHeight];
         for (int y = 0; y < contentHeight; y++)
@@ -49,5 +49,22 @@ internal static class ProbeTests
         probe.Reset();
         require(probe.Measure(Shot(157), out confidence) == 0 && confidence == 0, "scroll probe reset baseline");
         require(probe.Measure(Shot(194), out confidence) == -37 && confidence > 0, "scroll probe works after reset");
+
+        var edge = new ScrollProbe();
+        require(edge.Measure(Shot(160), out confidence) == 0 && confidence == 0, "scroll probe edge baseline");
+        require(edge.Measure(Shot(96), out confidence) == 64 && confidence > 0, "scroll probe accepts exact +64");
+        require(edge.Measure(Shot(96), out confidence) == 0 && confidence == 0, "scroll probe static after +64");
+        require(edge.Measure(Shot(160), out confidence) == -64 && confidence > 0, "scroll probe reversal accepts exact -64");
+        require(edge.Measure(Shot(95), out confidence) == 0 && confidence == 0 && edge.LastConfidence == 0,
+            "scroll probe still rejects +65");
+        require(edge.Measure(Shot(95), out confidence) == 0 && confidence == 0, "scroll probe static after rejected +65");
+        require(edge.Measure(Shot(159), out confidence) == -64 && confidence > 0, "scroll probe accepts -64 after rejection");
+
+        var negative = new ScrollProbe();
+        require(negative.Measure(Shot(160), out confidence) == 0 && confidence == 0, "scroll probe negative edge baseline");
+        require(negative.Measure(Shot(224), out confidence) == -64 && confidence > 0, "scroll probe finds exact -64 from profile");
+        var positive = new ScrollProbe();
+        require(positive.Measure(Shot(100), out confidence) == 0 && confidence == 0, "scroll probe positive edge baseline");
+        require(positive.Measure(Shot(36), out confidence) == 64 && confidence > 0, "scroll probe finds exact +64 from profile");
     }
 }

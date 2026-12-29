@@ -23,3 +23,6 @@ artifacts/
 opencode.json
 custom.tsv
 model-cache.tsv
+/src/tiny/*.onnx
+/src/refiner/runtime/
+/src/refiner/opus-mt-en-ru-ctranslate2-int8/

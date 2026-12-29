@@ -1,4 +1,6 @@
 using System.Drawing;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 namespace LocalLens;
 
@@ -84,19 +86,38 @@ internal sealed class ScrollProbe
 
     double Error2D(int s)
     {
-        int h = _h, w = _w;
-        int y0 = Math.Max(0, s), y1 = Math.Min(h, h + s);
-        if (y1 - y0 < 8) return double.MaxValue;
-        long sum = 0;
-        int count = 0;
-        for (int y = y0; y < y1; y++)
+        int rows = _h - Math.Abs(s);
+        if (rows < 8) return double.MaxValue;
+        int count = rows * Cols;
+        int a = Math.Max(0, s) * Cols, b = Math.Max(0, -s) * Cols;
+        return (double)Distance(_cur.AsSpan(a, count), _prev.AsSpan(b, count)) / count;
+    }
+
+    // Corresponding rows are contiguous. PSADBW sums unsigned absolute
+    // differences in groups of eight. Keep the exact integer result, including
+    // unaligned starts and the last partial vector at either edge.
+    internal static long Distance(ReadOnlySpan<byte> a, ReadOnlySpan<byte> b)
+    {
+        int i = 0;
+        long total = 0;
+        if (Avx2.IsSupported)
         {
-            int offC = y * Cols, offP = (y - s) * Cols;
-            for (int x = 0; x < Cols; x++)
-                sum += Math.Abs(_cur[offC + x] - _prev[offP + x]);
-            count += Cols;
+            var sum = Vector256<ulong>.Zero;
+            for (; i <= a.Length - 32; i += 32)
+                sum = Avx2.Add(sum, Avx2.SumAbsoluteDifferences(
+                    Vector256.Create(a.Slice(i, 32)), Vector256.Create(b.Slice(i, 32))).AsUInt64());
+            total = (long)Vector256.Sum(sum);
         }
-        return count > 0 ? (double)sum / count : double.MaxValue;
+        else if (Sse2.IsSupported)
+        {
+            var sum = Vector128<ulong>.Zero;
+            for (; i <= a.Length - 16; i += 16)
+                sum = Sse2.Add(sum, Sse2.SumAbsoluteDifferences(
+                    Vector128.Create(a.Slice(i, 16)), Vector128.Create(b.Slice(i, 16))).AsUInt64());
+            total = (long)Vector128.Sum(sum);
+        }
+        for (; i < a.Length; i++) total += Math.Abs(a[i] - b[i]);
+        return total;
     }
 
     bool Accept(int shift, double err, double zeroErr, int range) =>
@@ -141,7 +162,10 @@ internal sealed class ScrollProbe
             return 0;
         }
 
-        int range = Math.Min(MaxShift, Math.Max(4, _h / 5));
+        // Keep the adaptive height bound, but search one extra pixel where the
+        // height allows it: the exclusive acceptance guard then admits exactly
+        // MaxShift while still rejecting MaxShift + 1.
+        int range = Math.Min(MaxShift + 1, Math.Max(4, _h / 5));
         // Never let a remembered shift turn an unchanged frame into motion.
         double zeroErr = Error2D(0);
         if (zeroErr <= 0.01)
@@ -186,11 +210,8 @@ internal sealed class ScrollProbe
             }
             double err = n > 0 ? sum / n : double.MaxValue;
             if (s == 0) err0Profile = err;
-            // Keep a few distinct local-motion candidates for 2D verification.
-            bool nearExisting = false;
-            for (int i = 0; i < candidateCount; i++)
-                if (Math.Abs(_candShift[i] - s) <= 2) { nearExisting = true; break; }
-            if (nearExisting) continue;
+            // Keep the few lowest-profile-error candidates for 2D verification.
+            // Do not discard a neighbour: it may be the exact displacement.
             if (candidateCount < _candShift.Length)
             {
                 _candShift[candidateCount] = s;

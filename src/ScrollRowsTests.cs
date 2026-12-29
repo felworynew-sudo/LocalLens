@@ -63,6 +63,28 @@ internal static class ScrollRowsTests
         const int W = 1280, H = 800;
         var frameSize = new Size(W, H);
 
+        // A short, still unread word can be the only fresh ink past the
+        // existing row. Never synthesize an OCR answer from its position.
+        var wordFrame=MakePatchFrame(true);
+        var known=new List<(string Text, Rectangle Box)>{("prior",new Rectangle(15,2,40,9))};
+        var fresh=ScrollRowsPlanner.MissingInk(wordFrame,-1,14,known);
+        require(fresh==new Rectangle(24,19,27,8),"unread lower row measured from real ink");
+        require(ScrollRowsPlanner.MissingInk(wordFrame,1,34,new())==fresh,
+            "upper row uses the opposite leading edge");
+        require(ScrollRowsPlanner.MissingInk(MakePatchFrame(false),-1,14,known).IsEmpty&&
+            ScrollRowsPlanner.MissingInk(wordFrame,-1,20,known).IsEmpty,
+            "blank and clipped strips have no second read");
+        known.Add(("seen",fresh));
+        require(ScrollRowsPlanner.MissingInk(wordFrame,-1,14,known).IsEmpty,
+            "a word already seen by OCR never earns a retry");
+        require(ScrollRowsPlanner.RetryCovers(new Rectangle(16,16,54,16),fresh)&&
+            !ScrollRowsPlanner.RetryCovers(new Rectangle(16,16,22,16),fresh)&&
+            !ScrollRowsPlanner.RetryCovers(new Rectangle(55,16,54,16),fresh),
+            "scaled read must cover the original full-width text");
+        require(ScrollRowsPlanner.LaunchGap(40,11)==42&&ScrollRowsPlanner.LaunchGap(40,28)==60&&
+            ScrollRowsPlanner.LaunchGap(8,5)==60&&ScrollRowsPlanner.LaunchGap(50,0)==60,
+            "only a measured fast reader and a substantial move reduce the launch interval");
+
         // 1) Five moving entries in the right 420px panel (54px pitch) moved up
         //    by 200px. Pinned left/header rows and an unrelated left-moving row
         //    must be ignored. The crop must cover the bottom 200px of the panel.
@@ -151,13 +173,15 @@ internal static class ScrollRowsTests
             if (continueReverse.HasValue)
             {
                 acc.Add(continueReverse.Value, frameSize, 30);
+                require(!acc.Expire(85)&&acc.KnownEdge==210,
+                    "a delayed capture retains the latest measured visible boundary");
                 require(acc.Ready && acc.Direction == 1 && acc.Travel == 10 &&
                     acc.Region.Top == reverseStep.Value.Strip.Top && acc.Region.Bottom == continueReverse.Value.Strip.Bottom,
                     "continued reverse direction accumulates into one bounded strip (" + acc.Region + ")");
             }
         }
         acc.Consume();
-        require(!acc.HasPending && !acc.Ready && acc.Direction == 0, "accumulator consume clears pending work");
+        require(!acc.HasPending && !acc.Ready && acc.Direction == 0 && acc.KnownEdge==-1, "accumulator consume clears pending work");
 
         // 6) Crop clamp keeps the leading edge and enforces area limits.
         var big = new Rectangle(0, 0, 1000, 700);

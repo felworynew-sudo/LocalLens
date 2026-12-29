@@ -17,46 +17,49 @@ internal sealed class Lexicon
     private const string ShortcutTokenPattern = @"(?:(?:" + ModifierPattern + @")\s*\+\s*)+" + KeyPattern + @"|" + FunctionKeyPattern + @"|" + KeyPattern + @"|\d+\s*[-–—]\s*\d+";
     private const string ShortcutTailPattern = @"(?:(?:" + ModifierPattern + @")\s*\+\s*)+" + KeyPattern + @"|" + FunctionKeyPattern + @"|" + PureKeyPattern;
 
+    // These expressions are reached on the first non-dictionary label
+    // with punctuation or numbers, often mid-pan. Use the shared interpreter
+    // so the window thread never JITs a separate runner for each rule.
     private static readonly Regex TrailingShortcutRegex = new(
         @"^(?<core>.+?)(?<sep>\s+[-–—:]\s+|\s*[|·•–—]\s*|\s+)(?<expr>" + ShortcutTailPattern + @")\s*$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex TrailingNamedKeyRegex = new(
         @"^(?<core>.+?)(?<sep>\s+[-–—:]\s+|\s*[|·•–—]\s*|\s+)(?<expr>Enter|Return|Space(?:bar)?|Home|End|Delete|Insert|Pause|Break|Print\s*Screen|Up|Down|Left|Right)\s*$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex TrailingNumberRegex = new(
         @"^(?<core>.+?)(?<sep>\s+)(?<num>(?:[xX×]\s*)?[#№]?\d+)\s*$",
-        RegexOptions.CultureInvariant | RegexOptions.Compiled);
+        RegexOptions.CultureInvariant);
 
     // Leading list/counter wrapper: "1. Settings", "2) Settings", "3 - Settings", "4 Settings".
     private static readonly Regex LeadingNumberRegex = new(
         @"^(?<prefix>\d{1,4}(?:\s*[.)]\s*|\s*[:\-–—]\s+|\s+))(?<rest>[^\d\s].*)$",
-        RegexOptions.CultureInvariant | RegexOptions.Compiled);
+        RegexOptions.CultureInvariant);
 
     private static readonly Regex ShortcutOnlyRegex = new(
         @"^(?:" + ShortcutTokenPattern + @")$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex ShortcutActionRegex = new(
         @"^(?:press|hold|tap|use|click)\s+(.+)$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex ChordAtRegex = new(
         @"\G(?:" + ModifierPattern + @")\s*\+\s*(?:(?:" + ModifierPattern + @")\s*\+\s*)*" + KeyPattern + @"(?![A-Za-z0-9])",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex FunctionKeyAtRegex = new(
         @"\G" + FunctionKeyPattern + @"(?![A-Za-z0-9])",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex PureKeyAtRegex = new(
         @"\G" + PureKeyPattern + @"(?![A-Za-z0-9])",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex PrintfPlaceholderRegex = new(
         @"\G%(?:\d+\$)?[-+0#']*\d*(?:\.\d+)?[a-zA-Z%]",
-        RegexOptions.CultureInvariant | RegexOptions.Compiled);
+        RegexOptions.CultureInvariant);
 
     private enum TokenKind
     {
@@ -95,6 +98,8 @@ internal sealed class Lexicon
     // Exact phrase lookup plus wrapper peeling (brackets, placeholders, list
     // numbers, shortcuts, outer punctuation, ellipsis). Never composes a
     // sentence word by word: that conservative fallback is only Draft's job.
+    internal string? Exact(string text)=>LookupPhrase(Canonical(text));
+
     public string? Translate(string text)
     {
         return ResolveText(text, LookupPhrase);

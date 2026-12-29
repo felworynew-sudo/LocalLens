@@ -198,6 +198,18 @@ internal static class Motion
         return null;
     }
 
+    // The global shift is quantised separately in each frame. Once a row
+    // returns from behind an obstruction, the sum is often off by 1-3 pixels.
+    // Stay on the same column and never accept the displacement on its own.
+    internal static Point? ReturningRow(LabelPatch p, Frame f, Point previous, int dy)
+    {
+        if (Follow(p, f, previous, 0, dy) is Point exact) return exact;
+        if (p.Samples.Length < 4 || p.Mask.Length == 0 || p.Box.Width > f.W || p.Box.Height > f.H) return null;
+        var info = InfoFor(p);
+        if (!info.HasAnchor) return null;
+        return Probe(p, f, new Point(previous.X, previous.Y + dy), info, 0, 4, 1);
+    }
+
     // Only rejects candidates that the tolerant strong-ink rule (>=82% within
     // at most 36) could not possibly accept. Lets direct hypotheses skip the
     // mode histogram on unrelated/empty surfaces without changing matching.
@@ -231,6 +243,11 @@ internal static class Motion
         => Track(p, f, previous, Point.Empty);
 
     public static Point? Track(LabelPatch p, Frame f, Point previous, Point velocity)
+        => Track(p, f, previous, velocity, velocity);
+
+    // Time scaling is only an extra proposal. Preserve the full legacy search,
+    // including reversals, if the nearest samples do not prove this displacement.
+    internal static Point? Track(LabelPatch p, Frame f, Point previous, Point velocity, Point timedStep)
     {
         if (p.Samples.Length < 4 || p.Mask.Length == 0) return null;
         var box = p.Box;
@@ -244,10 +261,28 @@ internal static class Motion
         // A flat/thin patch without a contrasting glyph cannot be re-acquired.
         if (!info.HasAnchor) return null;
 
+        if (timedStep != velocity && !timedStep.IsEmpty)
+        {
+            var timed = new Point(previous.X + timedStep.X, previous.Y + timedStep.Y);
+            if (Fits(p, f, timed.X, timed.Y) && MatchesStrict(info, f, timed.X, timed.Y))
+                return timed;
+            // Do not widen this probe for delayed frames. Only rounding error
+            // and compositor quantisation are handled here.
+            if (Probe(p, f, timed, info, 2, 2, null) is Point matched) return matched;
+        }
         Point predicted = new(previous.X + velocity.X, previous.Y + velocity.Y);
         if (predicted != previous && Fits(p, f, predicted.X, predicted.Y)
             && (MatchesStrict(info,f,predicted.X,predicted.Y)||
                 MatchesTolerantAllowed(info, f, predicted.X, predicted.Y))) return predicted;
+
+        // After an abrupt stop, neither the forward nor reverse search square
+        // covers the few pixels next to the last position. Check this small
+        // stop region before roaming for duplicate labels in a distant panel.
+        if (Math.Abs((long)velocity.X) > NearRange-6 || Math.Abs((long)velocity.Y) > NearRange-6)
+        {
+            if (MatchesTolerantAllowed(info, f, previous.X, previous.Y)) return previous;
+            if (Probe(p, f, previous, info, 6, 6, 1) is Point stop) return stop;
+        }
 
         // 1) Bounded 2D neighbourhood ordered by distance to the prediction.
         // The scan checks the anchor pixel (and cheap secondary anchors) before
@@ -408,12 +443,12 @@ internal static class Motion
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static bool Fits(LabelPatch p, Frame f, int dx, int dy) =>
-        (uint)(p.Box.Left + dx) <= (uint)(f.W - p.Box.Width)
-        && (uint)(p.Box.Top + dy) <= (uint)(f.H - p.Box.Height);
+        Fits(p.Box, f, dx, dy);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static bool Fits(Rectangle box, Frame f, int dx, int dy) =>
-        (uint)(box.Left + dx) <= (uint)(f.W - box.Width)
+        box.Width > 0 && box.Height > 0 && box.Width <= f.W && box.Height <= f.H
+        && (uint)(box.Left + dx) <= (uint)(f.W - box.Width)
         && (uint)(box.Top + dy) <= (uint)(f.H - box.Height);
 
     // Probe offsets in a rectangle around center, in rings of increasing
@@ -695,6 +730,32 @@ internal static class Motion
     static bool MatchesRelocated(PatchInfo info,Frame f,int dx,int dy)=>
         MatchesStrict(info,f,dx,dy)||MatchesTolerant(info,f,dx,dy);
 
+    // A long gap after a stationary camera can skip the entire near box.
+    // Probe the outer band only after the normal search failed. Require
+    // strict glyph identity and reject repeated identical labels.
+    internal static Point? AfterGap(LabelPatch p,Frame f,Point origin){
+        var b=p.Box;
+        if(b.Width<22||b.Height<8||b.Width>384||b.Height>64||p.Plane!=null)return null;
+        var info=InfoFor(p);
+        if(!info.HasAnchor||info.StrongTotal<6)return null;
+        int left=Math.Max(-b.Left,origin.X-120),right=Math.Min(f.W-b.Right,origin.X+120);
+        int top=Math.Max(-b.Top,origin.Y-86),bottom=Math.Min(f.H-b.Bottom,origin.Y+86);
+        Point? found=null;
+        for(int dy=top;dy<=bottom;dy++){
+            int y=info.AnchorY+dy;
+            if((uint)y>=(uint)f.H)continue;
+            int index=y*f.W+info.AnchorX;
+            for(int dx=left;dx<=right;dx++){
+                if((uint)(info.AnchorX+dx)>=(uint)f.W)continue;
+                if(Diff(f.Pixels[index+dx]&0xffffff,info.AnchorValue)>StrictTolerance)continue;
+                if(!MatchesStrict(info,f,dx,dy))continue;
+                if(found.HasValue)return null;
+                found=new Point(dx,dy);
+            }
+        }
+        return found;
+    }
+
     // Anchor-prefiltered direct check used by the scaled velocity hypotheses.
     static bool QuickAnchor(PatchInfo info, Frame f, int dx, int dy)
     {
@@ -733,13 +794,22 @@ internal static class Motion
     {
         if (!Fits(info.Box, f, dx, dy)) return false;
         var outside = info.Outside;
+        bool clippedContext = false;
         int w = f.W, h = f.H;
         int[] pixels = f.Pixels;
         for (int i = 0; i < outside.Length; i++)
         {
             var s = outside[i];
             int sx = s.X + dx, sy = s.Y + dy;
-            if ((uint)sx >= (uint)w || (uint)sy >= (uint)h) return false;
+            if ((uint)sx >= (uint)w || (uint)sy >= (uint)h)
+            {
+                // A background probe can leave the viewport before the first
+                // glyph does. Only the exact path may omit that context, with
+                // enough original ink and the entire glyph rectangle in view.
+                if (info.StrongTotal < 8) return false;
+                clippedContext = true;
+                continue;
+            }
             if (Diff(pixels[sy * w + sx] & 0xffffff, s.Value) > StrictTolerance) return false;
         }
         var inside = info.Inside;
@@ -758,6 +828,18 @@ internal static class Motion
             if ((uint)x >= (uint)w || (uint)y >= (uint)h) return false;
             if (Diff(pixels[y * w + x] & 0xffffff, s.Background) < 6) return false;
         }
+        if (clippedContext)
+        {
+            // Without a visible exterior probe a bright blank sheet can look
+            // exactly like an all-white stroke sample. Insist on background
+            // evidence between letters inside the still-visible rectangle.
+            var b=info.Box;
+            int stepX=Math.Max(1,b.Width/13),stepY=Math.Max(1,b.Height/7),gaps=0;
+            for(int y=b.Top+dy+1;y<b.Bottom+dy-1;y+=stepY)
+                for(int x=b.Left+dx+1;x<b.Right+dx-1;x+=stepX)
+                    if(Diff(pixels[y*w+x]&0xffffff,info.BaseBackground)<=28&&++gaps>=5)return true;
+            return false;
+        }
         return true;
     }
 
@@ -773,6 +855,49 @@ internal static class Motion
         int w = f.W, h = f.H;
         int[] pixels = f.Pixels;
         int left = box.Left + dx, top = box.Top + dy, right = box.Right + dx, bottom = box.Bottom + dy;
+
+        // A common colour may occur thousands of times on the game
+        // surface. Reject impossible candidates before estimating a
+        // background for every one. All cutoffs are the original integer
+        // percentages, expressed as a budget of mismatching samples.
+        int bgTotal = 0, bgOk = 0;
+        var outside = info.Outside;
+        for (int i = 0; i < outside.Length; i++)
+        {
+            var s = outside[i];
+            int sx = s.X + dx, sy = s.Y + dy;
+            if ((uint)sx >= (uint)w || (uint)sy >= (uint)h) return false;
+            bgTotal++;
+            int actual = pixels[sy * w + sx] & 0xffffff;
+            if (Diff(actual, s.Value) <= BackgroundTolerance) bgOk++;
+        }
+        // A hover tint changes the surrounding surface (and blends the glyph
+        // fringe with it). Detect that case and allow a wider fringe tolerance.
+        bool bgChanged = bgTotal > 0 && bgOk * 100 < bgTotal * 50;
+        int inkTol = bgChanged ? MaxInkTolerance : SoftTolerance;
+
+        int strong = info.StrongTotal;
+        int strongBudget = strong * 18 / 100;
+        int inkBudget = inside.Length * (strong >= 4 ? 45 : 12) / 100;
+        for (int i = 0; i < inside.Length; i++)
+        {
+            var s = inside[i];
+            int actual = pixels[(s.Y + dy) * w + s.X + dx] & 0xffffff;
+            if (Diff(actual, s.Value) <= inkTol) continue;
+            if (--inkBudget < 0 || (s.Strong && strong >= 4 && --strongBudget < 0)) return false;
+        }
+
+        // Confirm that the last strokes and intermediate mask pixels still carry
+        // ink. The regular sample grid does not necessarily cover glyph tails.
+        var mask = info.MaskChecks;
+        int maskTotal = mask.Length, maskBudget = maskTotal / 4;
+        for (int i = 0; i < maskTotal; i++)
+        {
+            var s = mask[i];
+            int x = s.X + dx, y = s.Y + dy;
+            if ((uint)x >= (uint)w || (uint)y >= (uint)h) return false;
+            if (Diff(pixels[y * w + x] & 0xffffff, s.Background) < 6 && --maskBudget < 0) return false;
+        }
 
         // Dominant colour inside the candidate box estimates the live surface
         // behind the label, robust to a stripe or another widget just outside
@@ -795,7 +920,7 @@ internal static class Motion
             if (!seen) candidates[candidateCount++] = points[i];
         }
         int modeBg = 0, modeCount = 0;
-        for (int c = 0; c < candidateCount; c++)
+        for (int c = 0; c < candidateCount && modeCount < pointTotal; c++)
         {
             int count = 0, rs = 0, gs = 0, bs = 0;
             for (int i = 0; i < pointTotal; i++)
@@ -814,59 +939,16 @@ internal static class Motion
         bool modeCoherent = pointTotal > 0 && modeCount * 100 >= pointTotal * 45;
         if (!modeCoherent) return false;
 
-        int bgTotal = 0, bgOk = 0;
-        var outside = info.Outside;
-        for (int i = 0; i < outside.Length; i++)
+        if (strong < 4) return true;
+        int contrastBudget = strong * 18 / 100;
+        foreach (var s in inside)
         {
-            var s = outside[i];
-            int sx = s.X + dx, sy = s.Y + dy;
-            if ((uint)sx >= (uint)w || (uint)sy >= (uint)h) return false;
-            bgTotal++;
-            int actual = pixels[sy * w + sx] & 0xffffff;
-            if (Diff(actual, s.Value) <= BackgroundTolerance) bgOk++;
-        }
-        // A hover tint changes the surrounding surface (and blends the glyph
-        // fringe with it). Detect that case and allow a wider fringe tolerance.
-        bool bgChanged = bgTotal > 0 && bgOk * 100 < bgTotal * 50;
-        int inkTol = bgChanged ? MaxInkTolerance : SoftTolerance;
-
-        int inkTotal = inside.Length, inkOk = 0;
-        int strongTotal = info.StrongTotal, strongOk = 0;
-        int contrastTotal = 0, contrastOk = 0;
-        for (int i = 0; i < inside.Length; i++)
-        {
-            var s = inside[i];
+            if (!s.Strong) continue;
             int actual = pixels[(s.Y + dy) * w + s.X + dx] & 0xffffff;
-            bool ok = Diff(actual, s.Value) <= inkTol;
-            if (ok) inkOk++;
-            if (s.Strong)
-            {
-                if (ok) strongOk++;
-                contrastTotal++;
-                int required = Math.Max(24, (int)(s.Contrast * 0.35));
-                if (Diff(actual, modeBg) >= required) contrastOk++;
-            }
+            int required = Math.Max(24, (int)(s.Contrast * 0.35));
+            if (Diff(actual, modeBg) < required && --contrastBudget < 0) return false;
         }
-        if (strongTotal >= 4)
-        {
-            if (strongOk * 100 < strongTotal * 82) return false;
-            if (inkOk * 100 < inkTotal * 55) return false;
-            if (contrastTotal >= 4 && contrastOk * 100 < contrastTotal * 82) return false;
-        }
-        else if (inkOk * 100 < inkTotal * 88) return false;
-
-        // Confirm that the last strokes and intermediate mask pixels still carry
-        // ink. The regular sample grid does not necessarily cover glyph tails.
-        var mask = info.MaskChecks;
-        int maskTotal = mask.Length, maskOk = 0;
-        for (int i = 0; i < maskTotal; i++)
-        {
-            var s = mask[i];
-            int x = s.X + dx, y = s.Y + dy;
-            if ((uint)x >= (uint)w || (uint)y >= (uint)h) return false;
-            if (Diff(pixels[y * w + x] & 0xffffff, s.Background) >= 6) maskOk++;
-        }
-        return maskTotal == 0 || maskOk * 100 >= maskTotal * 75;
+        return true;
     }
 
     /// <summary>Call on the original patch only when the horizontal offset changes.</summary>
@@ -880,6 +962,14 @@ internal static class Motion
         var samples = ((int X, int Y, int Value)[])p.Samples.Clone();
         for (int i = 0; i < mask.Length; i++){mask[i].X += x;mask[i].Y+=y;}
         for (int i = 0; i < samples.Length; i++){samples[i].X += x;samples[i].Y+=y;}
-        return p with { Box = box, Mask = mask, Samples = samples };
+        var restoration = p.Restoration;
+        if (restoration != null)
+        {
+            restoration = ((int X,int Y,int Background)[])restoration.Clone();
+            for(int i=0;i<restoration.Length;i++){restoration[i].X+=x;restoration[i].Y+=y;}
+        }
+        // Plane corners are already relative to Box. The restoration samples
+        // are in frame coordinates, just like the original motion mask.
+        return p with { Box = box, Mask = mask, Samples = samples, Restoration = restoration };
     }
 }

@@ -2,6 +2,38 @@ namespace LocalLens;
 
 internal static partial class SignFlow
 {
+    // Remove a small detached glare in the search margin before fitting.
+    // Never cut through the predicted text envelope, accept a prefix, or
+    // change the original mask. Full symmetric shape validation still follows.
+    internal static void TrimGlare(ReadOnlySpan<int> counts, int expectedStart,
+        int expectedLength, ref int first, ref int last)
+    {
+        if(first<0 || last>=counts.Length || first>=last || expectedLength<10)return;
+        int expectedEnd=expectedStart+expectedLength-1;
+        int gap=Math.Clamp(expectedLength/36,6,14);
+        int band=Math.Clamp(expectedLength/25,3,10);
+        int lo=first,hi=last;
+        if(first+gap<expectedStart){
+            int seen=0,end=first;
+            for(int i=first;i<=last;i++){
+                if(counts[i]==0)continue;
+                if(i-end>gap && i>=expectedStart-band && i<=expectedStart+band && seen<=24){lo=i;break;}
+                if(i>=expectedStart-band)break;
+                seen+=counts[i];end=i;
+            }
+        }
+        if(last-gap>expectedEnd){
+            int seen=0,end=last;
+            for(int i=last;i>=lo;i--){
+                if(counts[i]==0)continue;
+                if(end-i>gap && i<=expectedEnd+band && i>=expectedEnd-band && seen<=24){hi=i;break;}
+                if(i<=expectedEnd+band)break;
+                seen+=counts[i];end=i;
+            }
+        }
+        if((hi-lo+1)*100>=expectedLength*87){first=lo;last=hi;}
+    }
+
     // A foreshortened line can move by different amounts at its centre and
     // ends. Register the whole line before attempting local anchor matching.
     // Neither fitted borders nor colour alone are sufficient to accept it.
@@ -11,17 +43,28 @@ internal static partial class SignFlow
         if(src.Plane is not {} a)return false;
         var b=src.Box;
         b.Offset(previous.X+Math.Clamp(velocity.X,-96,96),previous.Y+Math.Clamp(velocity.Y,-96,96));
+        var predicted=b;
         int fg=src.Foreground.ToArgb()&0xffffff;
         b.Inflate(Math.Clamp(b.Width/9,16,56),Math.Clamp(b.Height/3,14,40));
         b.Intersect(new Rectangle(0,0,f.W,f.H));
+        if(b.IsEmpty || b.Width<=0 || b.Height<=0 || b.Width>1412 || b.Height>260)return false;
+        Span<int> column=stackalloc int[b.Width];
+        Span<int> rowCount=stackalloc int[b.Height];
+        column.Clear();rowCount.Clear();
         int x0=b.Right,x1=-1,y0=b.Bottom,y1=-1;
         for(int y=b.Top;y<b.Bottom;y++){
             int row=y*f.W;
             for(int x=b.Left;x<b.Right;x++){
                 if(Frame.Diff(f.Pixels[row+x]&0xffffff,fg)>40)continue;
                 x0=Math.Min(x0,x);x1=Math.Max(x1,x);y0=Math.Min(y0,y);y1=y;
+                column[x-b.Left]++;rowCount[y-b.Top]++;
             }
         }
+        if(x1<0||y1<0)return false;
+        x0-=b.Left;x1-=b.Left;y0-=b.Top;y1-=b.Top;
+        TrimGlare(column,predicted.Left-b.Left,predicted.Width,ref x0,ref x1);
+        TrimGlare(rowCount,predicted.Top-b.Top,predicted.Height,ref y0,ref y1);
+        x0+=b.Left;x1+=b.Left;y0+=b.Top;y1+=b.Top;
         int w=src.Box.Width,h=src.Box.Height;
         if(x1-x0<w*.78||x1-x0>w*1.22||y1-y0<h*.57||y1-y0>h*1.55)return false;
         var region=Rectangle.FromLTRB(x0-3,y0-3,x1+4,y1+4);
